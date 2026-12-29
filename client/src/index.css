@@ -1,0 +1,61 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: #06090f;
+}
+
+/* Keep CesiumJS attribution clearly visible while matching the dark UI. */
+.cesium-widget-credits {
+  left: 0.75rem !important;
+  bottom: 2.75rem !important;
+  font-size: 10px !important;
+  color: rgba(203, 213, 225, 0.82) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+  max-width: min(46vw, 480px);
+  transition: left 150ms ease;
+}
+
+[data-sidebar-open='true'] .cesium-widget-credits {
+  left: 18.75rem !important;
+}
+
+.cesium-widget-credits a {
+  color: rgba(148, 163, 184, 0.92) !important;
+}
+
+.cesium-credit-logoContainer {
+  display: none !important;
+}
+
+.cesium-credit-expand-link {
+  color: rgba(125, 211, 252, 0.85) !important;
+}
+
+/* Subtle custom scrollbar for dark sidebar panels. */
+.ft-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.ft-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ft-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 9999px;
+}
+
+.ft-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.35);
+}

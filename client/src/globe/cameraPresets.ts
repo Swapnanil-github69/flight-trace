@@ -1,0 +1,100 @@
+import type { CameraPreset } from '@/types/globe';
+
+/**
+ * Named geographic camera presets used for rapid navigation and Phase 2
+ * verification of smooth Cesium camera transitions.
+ */
+export const CAMERA_PRESETS: CameraPreset[] = [
+  {
+    id: 'global',
+    label: 'Global Overview',
+    region: 'Planet',
+    longitude: 15,
+    latitude: 20,
+    altitudeMeters: 18_500_000,
+    headingDegrees: 0,
+    pitchDegrees: -90,
+  },
+  {
+    id: 'europe',
+    label: 'Europe',
+    region: 'Continental',
+    longitude: 10.5,
+    latitude: 49.0,
+    altitudeMeters: 3_400_000,
+    headingDegrees: 0,
+    pitchDegrees: -68,
+  },
+  {
+    id: 'north-america',
+    label: 'North America',
+    region: 'Continental',
+    longitude: -95.0,
+    latitude: 39.5,
+    altitudeMeters: 5_200_000,
+    headingDegrees: 0,
+    pitchDegrees: -72,
+  },
+  {
+    id: 'south-asia',
+    label: 'South Asia',
+    region: 'Regional',
+    longitude: 78.9,
+    latitude: 21.5,
+    altitudeMeters: 3_800_000,
+    headingDegrees: 0,
+    pitchDegrees: -70,
+  },
+  {
+    id: 'east-asia',
+    label: 'East Asia',
+    region: 'Regional',
+    longitude: 121.5,
+    latitude: 31.2,
+    altitudeMeters: 4_200_000,
+    headingDegrees: 0,
+    pitchDegrees: -70,
+  },
+  {
+    id: 'middle-east',
+    label: 'Middle East',
+    region: 'Regional',
+    longitude: 51.5,
+    latitude: 25.3,
+    altitudeMeters: 3_200_000,
+    headingDegrees: 0,
+    pitchDegrees: -68,
+  },
+  {
+    id: 'south-america',
+    label: 'South America',
+    region: 'Continental',
+    longitude: -58.4,
+    latitude: -16.0,
+    altitudeMeters: 6_200_000,
+    headingDegrees: 0,
+    pitchDegrees: -74,
+  },
+  {
+    id: 'oceania',
+    label: 'Oceania',
+    region: 'Regional',
+    longitude: 138.0,
+    latitude: -26.5,
+    altitudeMeters: 4_800_000,
+    headingDegrees: 0,
+    pitchDegrees: -72,
+  },
+  {
+    id: 'alps-terrain',
+    label: 'Swiss Alps (3D Tilt)',
+    region: 'Elevation View',
+    longitude: 8.23,
+    latitude: 46.45,
+    altitudeMeters: 165_000,
+    headingDegrees: 22,
+    pitchDegrees: -32,
+  },
+];
+
+export const DEFAULT_CAMERA_PRESET = CAMERA_PRESETS[0]!;
