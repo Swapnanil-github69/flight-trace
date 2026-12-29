@@ -3,6 +3,7 @@ import {
   Cartesian3,
   Cartographic,
   Color,
+  EasingFunction,
   EllipsoidTerrainProvider,
   Ion,
   Math as CesiumMath,
@@ -20,9 +21,11 @@ export interface GlobeControllerCallbacks {
   onCameraChange?: (telemetry: CameraTelemetry) => void;
   onLayerChange?: (layerId: ImageryLayerId, fallbackUsed: boolean, warning: string | null) => void;
   onTerrainChange?: (mode: TerrainMode, warning: string | null) => void;
+  onTileLoadProgress?: (remaining: number) => void;
+  onRenderError?: (message: string) => void;
 }
 
-const TELEMETRY_THROTTLE_MS = 100;
+const TELEMETRY_THROTTLE_MS = 80;
 
 /**
  * Imperative CesiumJS wrapper keeping all 3D globe, camera, imagery, and
@@ -35,6 +38,11 @@ export class GlobeController {
   private readonly viewer: Viewer;
   private readonly callbacks: GlobeControllerCallbacks;
   private readonly removeCameraListener: Event.RemoveCallback;
+  private readonly removeTileProgressListener: Event.RemoveCallback;
+  private readonly removeRenderErrorListener: Event.RemoveCallback;
+  private removeTerrainErrorListener: Event.RemoveCallback | null = null;
+  private removeTerrainReadyListener: Event.RemoveCallback | null = null;
+  private removeImageryErrorListener: Event.RemoveCallback | null = null;
   private readonly hasIonToken: boolean;
   private activeLayer: ImageryLayer | null = null;
   private currentLayerId: ImageryLayerId = 'satellite';
@@ -72,6 +80,9 @@ export class GlobeController {
       msaaSamples: 4,
     });
 
+    // Cap pixel ratio at 2x to balance crisp visuals with GPU efficiency.
+    this.viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
+
     this.configureScene();
     this.configureCameraControls();
     this.flyToPreset(DEFAULT_CAMERA_PRESET, 0);
@@ -79,8 +90,24 @@ export class GlobeController {
     this.removeCameraListener = this.viewer.camera.changed.addEventListener(() => {
       this.emitCameraTelemetry(false);
     });
-    // Also listen to moveEnd so the final resting coordinates always emit.
     this.viewer.camera.moveEnd.addEventListener(this.handleMoveEnd);
+
+    this.removeTileProgressListener = this.viewer.scene.globe.tileLoadProgressEvent.addEventListener(
+      (remaining: number) => {
+        if (!this.destroyed) {
+          this.callbacks.onTileLoadProgress?.(remaining);
+        }
+      },
+    );
+
+    this.removeRenderErrorListener = this.viewer.scene.renderError.addEventListener(
+      (_scene, error: unknown) => {
+        if (this.destroyed) return;
+        const message =
+          error instanceof Error ? error.message : 'A WebGL rendering error occurred.';
+        this.callbacks.onRenderError?.(message);
+      },
+    );
 
     this.emitCameraTelemetry(true);
 
@@ -96,22 +123,29 @@ export class GlobeController {
   private configureScene(): void {
     const { scene } = this.viewer;
 
-    scene.backgroundColor = Color.fromCssColorString('#06090f');
-    scene.globe.baseColor = Color.fromCssColorString('#0b1628');
+    // Deep navy-black space backdrop with subtle electric-blue atmospheric glow.
+    scene.backgroundColor = Color.fromCssColorString('#04070e');
+    scene.globe.baseColor = Color.fromCssColorString('#071124');
     scene.globe.enableLighting = false;
     scene.globe.depthTestAgainstTerrain = false;
     scene.globe.showGroundAtmosphere = true;
     scene.globe.maximumScreenSpaceError = 1.5;
+    scene.globe.tileCacheSize = 250;
 
     if (scene.skyAtmosphere) {
       scene.skyAtmosphere.show = true;
-      scene.skyAtmosphere.brightnessShift = -0.15;
+      scene.skyAtmosphere.hueShift = 0.02;
+      scene.skyAtmosphere.saturationShift = 0.12;
+      scene.skyAtmosphere.brightnessShift = -0.1;
     }
 
-    // Subtle crisp space backdrop without overpowering the Earth.
+    if (scene.skyBox) {
+      scene.skyBox.show = true;
+    }
+
     scene.highDynamicRange = false;
     scene.fog.enabled = true;
-    scene.fog.density = 0.00018;
+    scene.fog.density = 0.00016;
   }
 
   private configureCameraControls(): void {
@@ -121,11 +155,17 @@ export class GlobeController {
     controller.enableTilt = true;
     controller.enableLook = true;
     controller.enableTranslate = true;
+    controller.enableCollisionDetection = true;
     controller.minimumZoomDistance = 120;
-    controller.maximumZoomDistance = 45_000_000;
+    controller.maximumZoomDistance = 42_000_000;
 
-    // Ensure intuitive Google Earth-style mouse interaction:
-    // Left drag rotates/pans, wheel zooms, middle/right drag tilts.
+    // Silky momentum for rotation, panning, and wheel zooming.
+    controller.inertiaSpin = 0.9;
+    controller.inertiaTranslate = 0.9;
+    controller.inertiaZoom = 0.85;
+
+    // Intuitive Google Earth-style mouse/touch interaction:
+    // Left drag rotates/pans, wheel zooms, middle/right drag or pinch tilts.
     controller.tiltEventTypes = [
       CameraEventType.MIDDLE_DRAG,
       CameraEventType.PINCH,
@@ -133,8 +173,8 @@ export class GlobeController {
     ];
     controller.zoomEventTypes = [CameraEventType.WHEEL, CameraEventType.PINCH];
 
-    // Reduce camera.changed threshold slightly for smooth HUD telemetry updates.
-    this.viewer.camera.percentageChanged = 0.02;
+    // Emit smooth camera telemetry updates during movement.
+    this.viewer.camera.percentageChanged = 0.015;
   }
 
   private readonly handleMoveEnd = (): void => {
@@ -177,19 +217,21 @@ export class GlobeController {
   public async setImageryLayer(layerId: ImageryLayerId): Promise<void> {
     if (this.destroyed) return;
 
+    this.clearImageryErrorListener();
+
     try {
       const provider = await createImageryProvider(layerId);
       if (this.destroyed) return;
 
-      // Listen for tile failures on remote imagery so users see honest feedback.
-      const removeErrorListener = provider.errorEvent.addEventListener(() => {
+      // Surface tile errors honestly without crashing or spamming the UI.
+      this.removeImageryErrorListener = provider.errorEvent.addEventListener(() => {
         if (layerId !== 'offline' && !this.destroyed) {
           this.callbacks.onLayerChange?.(
             layerId,
             false,
             'Some map tiles failed to load. Check your connection or switch to Offline Atlas.',
           );
-          removeErrorListener();
+          this.clearImageryErrorListener();
         }
       });
 
@@ -224,6 +266,18 @@ export class GlobeController {
     }
   }
 
+  private clearImageryErrorListener(): void {
+    this.removeImageryErrorListener?.();
+    this.removeImageryErrorListener = null;
+  }
+
+  private clearTerrainListeners(): void {
+    this.removeTerrainErrorListener?.();
+    this.removeTerrainErrorListener = null;
+    this.removeTerrainReadyListener?.();
+    this.removeTerrainReadyListener = null;
+  }
+
   private swapImageryLayer(provider: Awaited<ReturnType<typeof createImageryProvider>>): void {
     const layers = this.viewer.imageryLayers;
     if (this.activeLayer) {
@@ -234,6 +288,8 @@ export class GlobeController {
 
   public async setTerrainMode(mode: TerrainMode): Promise<void> {
     if (this.destroyed) return;
+
+    this.clearTerrainListeners();
 
     if (mode === 'ellipsoid') {
       this.viewer.terrainProvider = new EllipsoidTerrainProvider();
@@ -255,11 +311,32 @@ export class GlobeController {
         requestVertexNormals: true,
         requestWaterMask: true,
       });
+
+      this.removeTerrainReadyListener = worldTerrain.readyEvent.addEventListener(() => {
+        if (this.destroyed) return;
+        this.currentTerrainMode = 'world';
+        this.callbacks.onTerrainChange?.('world', null);
+        this.clearTerrainListeners();
+      });
+
+      // Handle invalid tokens or offline Cesium ion responses asynchronously.
+      this.removeTerrainErrorListener = worldTerrain.errorEvent.addEventListener(() => {
+        if (this.destroyed) return;
+        this.clearTerrainListeners();
+        this.viewer.terrainProvider = new EllipsoidTerrainProvider();
+        this.currentTerrainMode = 'ellipsoid';
+        this.callbacks.onTerrainChange?.(
+          'ellipsoid',
+          'Cesium World Terrain failed to load (verify VITE_CESIUM_ION_TOKEN). Using Ellipsoid.',
+        );
+      });
+
       this.viewer.scene.setTerrain(worldTerrain);
       this.currentTerrainMode = 'world';
       this.callbacks.onTerrainChange?.('world', null);
     } catch {
       if (this.destroyed) return;
+      this.clearTerrainListeners();
       this.viewer.terrainProvider = new EllipsoidTerrainProvider();
       this.currentTerrainMode = 'ellipsoid';
       this.callbacks.onTerrainChange?.(
@@ -284,6 +361,7 @@ export class GlobeController {
         roll: 0,
       },
       duration: durationSeconds,
+      easingFunction: EasingFunction.QUADRATIC_IN_OUT,
     });
   }
 
@@ -314,6 +392,7 @@ export class GlobeController {
         roll: 0,
       },
       duration: 0.65,
+      easingFunction: EasingFunction.QUADRATIC_IN_OUT,
     });
   }
 
@@ -332,6 +411,7 @@ export class GlobeController {
         roll: 0,
       },
       duration: 0.75,
+      easingFunction: EasingFunction.QUADRATIC_IN_OUT,
     });
   }
 
@@ -341,13 +421,18 @@ export class GlobeController {
 
   public resize(): void {
     if (this.destroyed) return;
+    this.viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
     this.viewer.resize();
   }
 
   public destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.clearImageryErrorListener();
+    this.clearTerrainListeners();
     this.removeCameraListener();
+    this.removeTileProgressListener();
+    this.removeRenderErrorListener();
     this.viewer.camera.moveEnd.removeEventListener(this.handleMoveEnd);
     this.viewer.destroy();
   }

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CameraTelemetry, ImageryLayerId, TerrainMode } from '@flight-trace/shared';
 import { GlobeViewer } from '@/components/globe/GlobeViewer';
 import { NavigationControls } from '@/components/globe/NavigationControls';
@@ -9,16 +9,22 @@ import type { GlobeController } from '@/globe/GlobeController';
 import { useBackendHealth } from '@/hooks/useBackendHealth';
 import type { CameraPreset } from '@/types/globe';
 
+function getInitialSidebarState(): boolean {
+  if (typeof window === 'undefined') return true;
+  return window.innerWidth >= 768;
+}
+
 export function TrackingDashboard() {
   const controllerRef = useRef<GlobeController | null>(null);
   const [globeReady, setGlobeReady] = useState(false);
   const [ionTokenConfigured, setIonTokenConfigured] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(getInitialSidebarState);
   const [camera, setCamera] = useState<CameraTelemetry | null>(null);
   const [activeLayer, setActiveLayer] = useState<ImageryLayerId>('satellite');
   const [terrainMode, setTerrainMode] = useState<TerrainMode>('ellipsoid');
   const [layerWarning, setLayerWarning] = useState<string | null>(null);
   const [terrainWarning, setTerrainWarning] = useState<string | null>(null);
+  const [pendingTiles, setPendingTiles] = useState(0);
 
   const health = useBackendHealth();
 
@@ -55,10 +61,55 @@ export function TrackingDashboard() {
     controllerRef.current?.flyToPreset(preset);
   }, []);
 
+  const handleCloseMobileSidebar = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setSidebarOpen(false);
+    }
+  }, []);
+
+  // Keyboard shortcuts for quick navigation (+, -, T, N, R).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      const controller = controllerRef.current;
+      if (!controller) return;
+
+      switch (event.key.toLowerCase()) {
+        case '+':
+        case '=':
+          controller.zoomIn();
+          break;
+        case '-':
+          controller.zoomOut();
+          break;
+        case 't':
+          controller.toggleTilt();
+          break;
+        case 'n':
+          controller.resetNorth();
+          break;
+        case 'r':
+          controller.resetView();
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <div
       data-sidebar-open={sidebarOpen ? 'true' : 'false'}
-      className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#06090f]"
+      className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#04070e]"
     >
       {/* Full-viewport 3D CesiumJS Globe */}
       <div className="absolute inset-0">
@@ -67,6 +118,7 @@ export function TrackingDashboard() {
           onCameraChange={setCamera}
           onLayerChange={handleLayerChange}
           onTerrainChange={handleTerrainChange}
+          onTileLoadProgress={setPendingTiles}
         />
       </div>
 
@@ -87,13 +139,14 @@ export function TrackingDashboard() {
             layerWarning={layerWarning}
             terrainWarning={terrainWarning}
             health={health}
+            onCloseMobile={handleCloseMobileSidebar}
             onSelectLayer={handleSelectLayer}
             onSelectTerrain={handleSelectTerrain}
             onSelectPreset={handleSelectPreset}
           />
 
           <div className="relative flex-1">
-            <div className="pointer-events-auto absolute right-4 bottom-4">
+            <div className="pointer-events-auto absolute right-3 bottom-3 sm:right-4 sm:bottom-4">
               <NavigationControls
                 onZoomIn={() => controllerRef.current?.zoomIn()}
                 onZoomOut={() => controllerRef.current?.zoomOut()}
@@ -108,7 +161,12 @@ export function TrackingDashboard() {
           </div>
         </div>
 
-        <TelemetryBar camera={camera} activeLayer={activeLayer} terrainMode={terrainMode} />
+        <TelemetryBar
+          camera={camera}
+          activeLayer={activeLayer}
+          terrainMode={terrainMode}
+          pendingTiles={pendingTiles}
+        />
       </div>
     </div>
   );

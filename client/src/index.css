@@ -2,6 +2,10 @@
 
 :root {
   color-scheme: dark;
+  --ft-bg: #04070e;
+  --ft-panel: rgba(6, 11, 22, 0.88);
+  --ft-accent: #38bdf8;
+  --ft-accent-strong: #2563eb;
 }
 
 html,
@@ -12,26 +16,30 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background-color: #06090f;
+  background-color: var(--ft-bg);
 }
 
-/* Keep CesiumJS attribution clearly visible while matching the dark UI. */
+/* Keep CesiumJS attribution clearly visible and responsive across screen sizes. */
 .cesium-widget-credits {
   left: 0.75rem !important;
   bottom: 2.75rem !important;
   font-size: 10px !important;
-  color: rgba(203, 213, 225, 0.82) !important;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9) !important;
-  max-width: min(46vw, 480px);
-  transition: left 150ms ease;
+  line-height: 1.35 !important;
+  color: rgba(203, 213, 225, 0.85) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92) !important;
+  max-width: min(72vw, 480px);
+  transition: left 180ms ease;
 }
 
-[data-sidebar-open='true'] .cesium-widget-credits {
-  left: 18.75rem !important;
+@media (min-width: 768px) {
+  [data-sidebar-open='true'] .cesium-widget-credits {
+    left: 18.75rem !important;
+    max-width: min(44vw, 460px);
+  }
 }
 
 .cesium-widget-credits a {
-  color: rgba(148, 163, 184, 0.92) !important;
+  color: rgba(148, 197, 253, 0.92) !important;
 }
 
 .cesium-credit-logoContainer {
@@ -39,7 +47,7 @@ body,
 }
 
 .cesium-credit-expand-link {
-  color: rgba(125, 211, 252, 0.85) !important;
+  color: rgba(56, 189, 248, 0.9) !important;
 }
 
 /* Subtle custom scrollbar for dark sidebar panels. */
@@ -52,10 +60,10 @@ body,
 }
 
 .ft-scroll::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.2);
+  background: rgba(59, 130, 246, 0.22);
   border-radius: 9999px;
 }
 
 .ft-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.35);
+  background: rgba(56, 189, 248, 0.4);
 }

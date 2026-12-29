@@ -10,13 +10,13 @@ interface TopBarProps {
 export function TopBar({ sidebarOpen, onToggleSidebar, health }: TopBarProps) {
   const apiStatusConfig = {
     online: {
-      dot: 'bg-emerald-400',
+      dot: 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]',
       label: 'API Online',
       text: 'text-emerald-300',
     },
     checking: {
       dot: 'bg-sky-400 animate-pulse',
-      label: 'Checking API',
+      label: 'Checking',
       text: 'text-sky-300',
     },
     offline: {
@@ -27,14 +27,14 @@ export function TopBar({ sidebarOpen, onToggleSidebar, health }: TopBarProps) {
   }[health.status];
 
   return (
-    <header className="pointer-events-auto flex h-12 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#070b12]/90 px-3 backdrop-blur-md">
+    <header className="pointer-events-auto flex h-12 shrink-0 items-center justify-between gap-3 border-b border-blue-400/15 bg-[#050914]/92 px-3 backdrop-blur-xl">
       <div className="flex items-center gap-2.5">
         <button
           type="button"
           onClick={onToggleSidebar}
           title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
           aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-slate-300 transition hover:bg-white/10 hover:text-white"
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-400/20 bg-blue-500/[0.06] text-slate-300 transition hover:border-sky-400/40 hover:bg-blue-500/15 hover:text-white"
         >
           {sidebarOpen ? (
             <PanelLeftClose className="h-4 w-4" />
@@ -43,14 +43,19 @@ export function TopBar({ sidebarOpen, onToggleSidebar, health }: TopBarProps) {
           )}
         </button>
 
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400 ring-1 ring-sky-400/30">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500/30 to-sky-400/15 text-sky-300 ring-1 ring-sky-400/45 shadow-[0_0_16px_rgba(56,189,248,0.18)]">
             <Plane className="h-4 w-4" />
           </div>
           <div className="leading-tight">
-            <div className="text-sm font-semibold tracking-tight text-slate-100">Flight Trace</div>
-            <div className="hidden text-[10px] tracking-wider text-slate-500 uppercase sm:block">
-              3D Aviation Platform
+            <div className="flex items-center gap-1.5 text-sm font-semibold tracking-tight text-white">
+              Flight Trace
+              <span className="hidden rounded bg-blue-500/15 px-1.5 py-0.5 font-mono text-[9px] font-medium tracking-wider text-sky-300 ring-1 ring-sky-400/30 sm:inline">
+                EARTH 3D
+              </span>
+            </div>
+            <div className="hidden text-[10px] tracking-[0.16em] text-slate-500 uppercase sm:block">
+              Aviation Intelligence
             </div>
           </div>
         </div>
@@ -64,8 +69,8 @@ export function TopBar({ sidebarOpen, onToggleSidebar, health }: TopBarProps) {
             'Live OpenSky Network integration is scheduled for Phase 3.'
           }
         >
-          <Radio className="h-3.5 w-3.5 text-slate-400" />
-          <span className="text-slate-400">OpenSky Feed:</span>
+          <Radio className="h-3.5 w-3.5 text-sky-400/70" />
+          <span className="text-slate-400">OpenSky:</span>
           <span className="font-medium text-slate-200">Phase 3 Pending</span>
         </div>
 

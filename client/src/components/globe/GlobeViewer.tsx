@@ -8,6 +8,7 @@ interface GlobeViewerProps {
   onCameraChange: (telemetry: CameraTelemetry) => void;
   onLayerChange: (layerId: ImageryLayerId, fallbackUsed: boolean, warning: string | null) => void;
   onTerrainChange: (mode: TerrainMode, warning: string | null) => void;
+  onTileLoadProgress: (remaining: number) => void;
 }
 
 export function GlobeViewer({
@@ -15,13 +16,24 @@ export function GlobeViewer({
   onCameraChange,
   onLayerChange,
   onTerrainChange,
+  onTileLoadProgress,
 }: GlobeViewerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [initError, setInitError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
-  const callbacksRef = useRef({ onCameraChange, onLayerChange, onTerrainChange });
-  callbacksRef.current = { onCameraChange, onLayerChange, onTerrainChange };
+  const callbacksRef = useRef({
+    onCameraChange,
+    onLayerChange,
+    onTerrainChange,
+    onTileLoadProgress,
+  });
+  callbacksRef.current = {
+    onCameraChange,
+    onLayerChange,
+    onTerrainChange,
+    onTileLoadProgress,
+  };
 
   useEffect(() => {
     const container = containerRef.current;
@@ -36,6 +48,8 @@ export function GlobeViewer({
         onLayerChange: (id, fallback, warning) =>
           callbacksRef.current.onLayerChange(id, fallback, warning),
         onTerrainChange: (mode, warning) => callbacksRef.current.onTerrainChange(mode, warning),
+        onTileLoadProgress: (remaining) => callbacksRef.current.onTileLoadProgress(remaining),
+        onRenderError: (message) => setInitError(message),
       });
 
       resizeObserver = new ResizeObserver(() => {
@@ -63,19 +77,21 @@ export function GlobeViewer({
   }, [onControllerReady]);
 
   return (
-    <div className="relative h-full w-full bg-[#06090f]">
+    <div className="relative h-full w-full bg-[#04070e]">
       <div ref={containerRef} className="h-full w-full" aria-label="Interactive 3D Earth Globe" />
 
       {!ready && !initError && (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#06090f]">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#04070e]">
           <Loader2 className="h-7 w-7 animate-spin text-sky-400" />
-          <p className="text-xs tracking-wide text-slate-400">Initializing 3D globe…</p>
+          <p className="text-xs font-medium tracking-wider text-slate-400 uppercase">
+            Initializing 3D Globe…
+          </p>
         </div>
       )}
 
       {initError && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#06090f]/95 p-6">
-          <div className="max-w-md rounded-xl border border-amber-500/30 bg-[#0d1420] p-6 text-slate-200 shadow-2xl">
+        <div className="absolute inset-0 flex items-center justify-center bg-[#04070e]/95 p-6">
+          <div className="max-w-md rounded-xl border border-amber-500/30 bg-[#081020] p-6 text-slate-200 shadow-2xl">
             <div className="mb-3 flex items-center gap-2.5 text-amber-400">
               <AlertTriangle className="h-5 w-5 shrink-0" />
               <h2 className="text-sm font-semibold">3D Globe Unavailable</h2>
