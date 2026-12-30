@@ -1,10 +1,15 @@
-import type { DataFeedStatus } from './aircraft.js';
+import type { AircraftState, AviationAuthMode, DataFeedStatus } from './aircraft.js';
 
 export interface ProviderReadiness {
   name: string;
   credentialsConfigured: boolean;
+  authMode: AviationAuthMode;
   active: boolean;
   status: DataFeedStatus;
+  aircraftCount: number;
+  lastUpdatedMs: number | null;
+  isStale: boolean;
+  rateLimitRemaining: number | null;
   pollIntervalMs: number;
   note: string;
 }
@@ -24,4 +29,12 @@ export interface HealthResponse {
     active: boolean;
     note: string;
   };
+}
+
+export interface AircraftListResponse {
+  provider: string;
+  timestampMs: number | null;
+  isStale: boolean;
+  count: number;
+  aircraft: AircraftState[];
 }

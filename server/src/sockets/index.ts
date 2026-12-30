@@ -1,26 +1,16 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server as SocketIOServer } from 'socket.io';
-import type {
-  ClientToServerEvents,
-  FeedStatusPayload,
-  ServerToClientEvents,
-} from '@flight-trace/shared';
+import type { ClientToServerEvents, ServerToClientEvents } from '@flight-trace/shared';
 import { config } from '../config/env.js';
+import type { AircraftTrackingService } from '../services/aviation/AircraftTrackingService.js';
 import { logger } from '../utils/logger.js';
 
 export type TypedSocketServer = SocketIOServer<ClientToServerEvents, ServerToClientEvents>;
 
-function getInitialFeedStatus(): FeedStatusPayload {
-  return {
-    status: 'not_configured',
-    provider: 'OpenSky Network',
-    aircraftCount: 0,
-    lastUpdatedMs: null,
-    message: 'Live aviation data feed is scheduled for Phase 3. No simulated positions are sent.',
-  };
-}
-
-export function attachSocketServer(httpServer: HttpServer): TypedSocketServer {
+export function attachSocketServer(
+  httpServer: HttpServer,
+  trackingService: AircraftTrackingService,
+): TypedSocketServer {
   const io: TypedSocketServer = new SocketIOServer(httpServer, {
     cors: {
       origin: config.clientOrigin,
@@ -34,10 +24,16 @@ export function attachSocketServer(httpServer: HttpServer): TypedSocketServer {
       totalClients: io.engine.clientsCount,
     });
 
-    socket.emit('feed:status', getInitialFeedStatus());
+    // Immediately push current feed status and cached aircraft snapshot.
+    socket.emit('aircraft:status', trackingService.getStatus());
+    socket.emit('aircraft:snapshot', trackingService.getSnapshot());
 
-    socket.on('feed:request-status', () => {
-      socket.emit('feed:status', getInitialFeedStatus());
+    socket.on('aircraft:request-status', () => {
+      socket.emit('aircraft:status', trackingService.getStatus());
+    });
+
+    socket.on('aircraft:request-snapshot', () => {
+      socket.emit('aircraft:snapshot', trackingService.getSnapshot());
     });
 
     socket.on('disconnect', (reason) => {

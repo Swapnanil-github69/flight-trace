@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Layers,
@@ -9,11 +9,17 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import type { ImageryLayerId, TerrainMode } from '@flight-trace/shared';
+import type {
+  AircraftState,
+  AircraftStatusPayload,
+  ImageryLayerId,
+  TerrainMode,
+} from '@flight-trace/shared';
 import { CAMERA_PRESETS } from '@/globe/cameraPresets';
 import { IMAGERY_LAYERS } from '@/globe/imageryProviders';
-import type { BackendHealthState } from '@/hooks/useBackendHealth';
+import type { SocketConnectionState } from '@/hooks/useAircraftStream';
 import type { CameraPreset } from '@/types/globe';
+import { formatAltitudeFeetShort, formatRelativeTime } from '@/utils/aviationFormat';
 
 interface SidebarProps {
   open: boolean;
@@ -22,12 +28,18 @@ interface SidebarProps {
   ionTokenConfigured: boolean;
   layerWarning: string | null;
   terrainWarning: string | null;
-  health: BackendHealthState;
+  connectionState: SocketConnectionState;
+  feedStatus: AircraftStatusPayload | null;
+  aircraftList: AircraftState[];
+  selectedIcao24: string | null;
   onCloseMobile: () => void;
   onSelectLayer: (layerId: ImageryLayerId) => void;
   onSelectTerrain: (mode: TerrainMode) => void;
   onSelectPreset: (preset: CameraPreset) => void;
+  onSelectAircraft: (aircraft: AircraftState) => void;
 }
+
+const MAX_SEARCH_RESULTS = 20;
 
 export function Sidebar({
   open,
@@ -36,13 +48,40 @@ export function Sidebar({
   ionTokenConfigured,
   layerWarning,
   terrainWarning,
-  health,
+  connectionState,
+  feedStatus,
+  aircraftList,
+  selectedIcao24,
   onCloseMobile,
   onSelectLayer,
   onSelectTerrain,
   onSelectPreset,
+  onSelectAircraft,
 }: SidebarProps) {
+  const [aircraftQuery, setAircraftQuery] = useState('');
   const [regionQuery, setRegionQuery] = useState('');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 5_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const matchingAircraft = useMemo(() => {
+    const query = aircraftQuery.trim().toLowerCase();
+    if (!query) return [];
+    const results: AircraftState[] = [];
+    for (const aircraft of aircraftList) {
+      const callsignMatch =
+        aircraft.callsign !== null && aircraft.callsign.toLowerCase().includes(query);
+      const icaoMatch = aircraft.icao24.toLowerCase().includes(query);
+      if (callsignMatch || icaoMatch) {
+        results.push(aircraft);
+        if (results.length >= MAX_SEARCH_RESULTS) break;
+      }
+    }
+    return results;
+  }, [aircraftList, aircraftQuery]);
 
   const filteredPresets = useMemo(() => {
     const query = regionQuery.trim().toLowerCase();
@@ -54,6 +93,17 @@ export function Sidebar({
   }, [regionQuery]);
 
   if (!open) return null;
+
+  const isStale = Boolean(feedStatus?.isStale);
+  const statusPill = (() => {
+    if (connectionState === 'disconnected') return { label: 'OFFLINE', cls: 'text-rose-300 bg-rose-500/15 ring-rose-400/30' };
+    if (feedStatus?.status === 'live') return { label: 'LIVE', cls: 'text-emerald-300 bg-emerald-500/15 ring-emerald-400/30' };
+    if (feedStatus?.status === 'stale') return { label: 'STALE', cls: 'text-amber-300 bg-amber-500/15 ring-amber-400/30' };
+    if (feedStatus?.status === 'offline' || feedStatus?.status === 'not_configured') {
+      return { label: 'UNAVAILABLE', cls: 'text-amber-300 bg-amber-500/15 ring-amber-400/30' };
+    }
+    return { label: 'SYNCING', cls: 'text-sky-300 bg-blue-500/15 ring-sky-400/25' };
+  })();
 
   return (
     <>
@@ -69,7 +119,7 @@ export function Sidebar({
         {/* Mobile drawer header */}
         <div className="flex items-center justify-between md:hidden">
           <span className="text-[11px] font-semibold tracking-widest text-sky-300 uppercase">
-            Globe Controls
+            Flight Trace Controls
           </span>
           <button
             type="button"
@@ -81,49 +131,138 @@ export function Sidebar({
           </button>
         </div>
 
-        {/* Data Feed Status */}
+        {/* Live Data Feed Status */}
         <section className="rounded-xl border border-blue-400/15 bg-gradient-to-b from-blue-500/[0.06] to-transparent p-3">
           <div className="mb-2 flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-semibold text-white">
               <Radar className="h-3.5 w-3.5 text-sky-400" />
               Live Traffic Feed
             </div>
-            <span className="rounded bg-blue-500/15 px-1.5 py-0.5 font-mono text-[10px] text-sky-300 ring-1 ring-sky-400/25">
-              PHASE 2
+            <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] ring-1 ${statusPill.cls}`}>
+              {statusPill.label}
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-2 text-[11px]">
             <div className="rounded-lg border border-white/5 bg-[#04070e]/75 p-2">
               <div className="text-slate-500">Tracked</div>
-              <div className="mt-0.5 font-mono text-base font-semibold tabular-nums text-slate-100">
-                0
+              <div className="mt-0.5 font-mono text-base font-semibold tabular-nums text-white">
+                {aircraftList.length.toLocaleString('en-US')}
               </div>
             </div>
             <div className="rounded-lg border border-white/5 bg-[#04070e]/75 p-2">
               <div className="text-slate-500">Last Update</div>
-              <div className="mt-1 font-mono text-[11px] text-slate-400">Standby</div>
+              <div className="mt-1 font-mono text-[11px] text-slate-300">
+                {formatRelativeTime(feedStatus?.lastUpdatedMs ?? null, nowMs)}
+              </div>
             </div>
           </div>
 
           <p className="mt-2.5 text-[11px] leading-relaxed text-slate-400">
-            Zero simulated aircraft are rendered. Real OpenSky Network telemetry activates in Phase
-            3.
+            {feedStatus?.message ?? 'Connecting to Flight Trace live telemetry stream…'}
           </p>
 
-          {health.status === 'online' && health.data && (
-            <p className="mt-1.5 text-[10px] text-slate-500">
-              OpenSky credentials:{' '}
-              <span
-                className={
-                  health.data.aviationProvider.credentialsConfigured
-                    ? 'text-emerald-400'
-                    : 'text-slate-400'
-                }
-              >
-                {health.data.aviationProvider.credentialsConfigured ? 'Detected' : 'Not set'}
+          {feedStatus && (
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-500">
+              <span>
+                Mode:{' '}
+                <span className="text-slate-300 uppercase">
+                  {feedStatus.authMode === 'oauth2'
+                    ? 'OAuth2'
+                    : feedStatus.authMode === 'anonymous'
+                      ? 'Anonymous'
+                      : 'None'}
+                </span>
               </span>
-            </p>
+              {feedStatus.rateLimitRemaining !== null && (
+                <span className="font-mono">
+                  Credits: <span className="text-slate-300">{feedStatus.rateLimitRemaining}</span>
+                </span>
+              )}
+            </div>
+          )}
+
+          {isStale && (
+            <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[10px] text-amber-200">
+              <AlertCircle className="mt-0.5 h-3 w-3 shrink-0 text-amber-400" />
+              <span>Showing last cached snapshot. Live refresh will resume automatically.</span>
+            </div>
+          )}
+        </section>
+
+        {/* Live Aircraft Search */}
+        <section className="flex flex-col gap-2">
+          <div className="flex items-center gap-1.5 px-0.5 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+            <Plane className="h-3.5 w-3.5 text-sky-400" />
+            Search Aircraft
+          </div>
+
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            <input
+              type="text"
+              value={aircraftQuery}
+              onChange={(event) => setAircraftQuery(event.target.value)}
+              placeholder="Callsign or ICAO24…"
+              aria-label="Search aircraft by callsign or ICAO24"
+              className="w-full rounded-lg border border-white/10 bg-[#04070e]/85 py-1.5 pr-7 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400/60 focus:ring-1 focus:ring-sky-400/25 focus:outline-none"
+            />
+            {aircraftQuery && (
+              <button
+                type="button"
+                onClick={() => setAircraftQuery('')}
+                aria-label="Clear aircraft search"
+                className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          {aircraftQuery.trim().length > 0 && (
+            <div className="flex max-h-48 flex-col gap-1 overflow-y-auto ft-scroll">
+              {matchingAircraft.length > 0 ? (
+                matchingAircraft.map((aircraft) => {
+                  const isSelected = aircraft.icao24 === selectedIcao24;
+                  return (
+                    <button
+                      key={aircraft.icao24}
+                      type="button"
+                      onClick={() => {
+                        onSelectAircraft(aircraft);
+                        onCloseMobile();
+                      }}
+                      className={`flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-left text-xs transition ${
+                        isSelected
+                          ? 'border-amber-400/50 bg-amber-500/15 text-amber-100'
+                          : 'border-transparent hover:border-blue-400/25 hover:bg-blue-500/10'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-mono font-medium text-slate-100">
+                          {aircraft.callsign ?? '—'}
+                        </div>
+                        <div className="font-mono text-[10px] text-slate-500 uppercase">
+                          {aircraft.icao24}
+                        </div>
+                      </div>
+                      <span className="shrink-0 font-mono text-[10px] text-sky-300/90 tabular-nums">
+                        {aircraft.onGround
+                          ? 'GND'
+                          : formatAltitudeFeetShort(
+                              aircraft.barometricAltitudeMeters ??
+                                aircraft.geometricAltitudeMeters,
+                            )}
+                      </span>
+                    </button>
+                  );
+                })
+              ) : (
+                <p className="px-2 py-1.5 text-[11px] text-slate-500">
+                  No matching aircraft in current feed.
+                </p>
+              )}
+            </div>
           )}
         </section>
 
@@ -255,18 +394,6 @@ export function Sidebar({
               <span>{terrainWarning}</span>
             </div>
           )}
-        </section>
-
-        {/* Selected Aircraft Empty State */}
-        <section className="mt-auto rounded-xl border border-dashed border-blue-400/20 bg-blue-500/[0.02] p-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
-            <Plane className="h-3.5 w-3.5 text-sky-400/60" />
-            No Aircraft Selected
-          </div>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
-            Callsign / ICAO24 search, telemetry readout, and camera follow modes activate in Phases
-            3–4.
-          </p>
         </section>
       </aside>
     </>

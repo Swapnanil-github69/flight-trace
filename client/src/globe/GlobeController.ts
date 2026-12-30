@@ -206,6 +206,10 @@ export class GlobeController {
     return this.hasIonToken;
   }
 
+  public getViewer(): Viewer {
+    return this.viewer;
+  }
+
   public getImageryLayerId(): ImageryLayerId {
     return this.currentLayerId;
   }
@@ -417,6 +421,29 @@ export class GlobeController {
 
   public resetView(): void {
     this.flyToPreset(DEFAULT_CAMERA_PRESET, 1.4);
+  }
+
+  /**
+   * One-shot smooth focus toward a geographic coordinate (used on Phase 3
+   * aircraft search/info panel "Center" action — does not enable follow mode).
+   */
+  public flyToCoordinates(
+    latitude: number,
+    longitude: number,
+    altitudeMeters = 450_000,
+    durationSeconds = 1.2,
+  ): void {
+    if (this.destroyed) return;
+    this.viewer.camera.flyTo({
+      destination: Cartesian3.fromDegrees(longitude, latitude, Math.max(15_000, altitudeMeters)),
+      orientation: {
+        heading: this.viewer.camera.heading,
+        pitch: CesiumMath.toRadians(-75),
+        roll: 0,
+      },
+      duration: durationSeconds,
+      easingFunction: EasingFunction.QUADRATIC_IN_OUT,
+    });
   }
 
   public resize(): void {

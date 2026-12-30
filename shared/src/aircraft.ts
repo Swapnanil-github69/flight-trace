@@ -2,9 +2,19 @@
  * Normalized aircraft telemetry representation shared between backend providers,
  * Socket.IO payloads, database persistence (Phase 6), and the CesiumJS client.
  *
+ * Units (SI throughout the normalized contract):
+ * - latitude / longitude: WGS84 decimal degrees
+ * - barometricAltitudeMeters / geometricAltitudeMeters: meters
+ * - groundSpeedMps: meters per second (m/s)
+ * - headingDegrees: true track clockwise from geographic north (0–360°)
+ * - verticalRateMps: meters per second (positive = climbing, negative = descending)
+ * - lastContactMs / positionUpdatedMs: Unix epoch milliseconds (UTC)
+ *
  * Fields that are not supplied by the upstream aviation data provider MUST remain
  * null — never fabricated.
  */
+export type PositionSource = 'adsb' | 'asterix' | 'mlat' | 'flarm' | 'unknown';
+
 export interface AircraftState {
   /** Unique ICAO 24-bit transponder address in lowercase hex (e.g. "3c6444"). */
   icao24: string;
@@ -32,6 +42,10 @@ export interface AircraftState {
   lastContactMs: number;
   /** Unix epoch timestamp (ms) when position was last updated, if available. */
   positionUpdatedMs: number | null;
+  /** Transponder squawk code, if supplied by provider. */
+  squawk?: string | null;
+  /** Source technology for the position estimate, if supplied. */
+  positionSource?: PositionSource;
   /** Name of the upstream provider supplying this record. */
   provider: string;
   /** Optional metadata enriched from secondary sources (never fabricated). */
@@ -55,3 +69,5 @@ export type DataFeedStatus =
   | 'degraded'
   | 'offline'
   | 'fixture';
+
+export type AviationAuthMode = 'oauth2' | 'anonymous' | 'none';

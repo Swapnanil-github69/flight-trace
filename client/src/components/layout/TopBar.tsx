@@ -1,13 +1,68 @@
 import { PanelLeftClose, PanelLeftOpen, Plane, Radio, Server } from 'lucide-react';
+import type { AircraftStatusPayload } from '@flight-trace/shared';
+import type { SocketConnectionState } from '@/hooks/useAircraftStream';
 import type { BackendHealthState } from '@/hooks/useBackendHealth';
 
 interface TopBarProps {
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
   health: BackendHealthState;
+  connectionState: SocketConnectionState;
+  feedStatus: AircraftStatusPayload | null;
+  aircraftCount: number;
 }
 
-export function TopBar({ sidebarOpen, onToggleSidebar, health }: TopBarProps) {
+export function TopBar({
+  sidebarOpen,
+  onToggleSidebar,
+  health,
+  connectionState,
+  feedStatus,
+  aircraftCount,
+}: TopBarProps) {
+  const feedBadge = (() => {
+    if (connectionState === 'disconnected') {
+      return {
+        dot: 'bg-rose-400',
+        label: 'Disconnected',
+        text: 'text-rose-300',
+      };
+    }
+    if (connectionState === 'connecting' || feedStatus?.status === 'connecting') {
+      return {
+        dot: 'bg-sky-400 animate-pulse',
+        label: 'Connecting',
+        text: 'text-sky-300',
+      };
+    }
+    if (feedStatus?.status === 'live') {
+      return {
+        dot: 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.75)]',
+        label: 'Connected',
+        text: 'text-emerald-300',
+      };
+    }
+    if (feedStatus?.status === 'stale') {
+      return {
+        dot: 'bg-amber-400',
+        label: 'Stale Data',
+        text: 'text-amber-300',
+      };
+    }
+    if (feedStatus?.status === 'offline' || feedStatus?.status === 'not_configured') {
+      return {
+        dot: 'bg-amber-400',
+        label: 'Data Unavailable',
+        text: 'text-amber-300',
+      };
+    }
+    return {
+      dot: 'bg-sky-400 animate-pulse',
+      label: 'Connecting',
+      text: 'text-sky-300',
+    };
+  })();
+
   const apiStatusConfig = {
     online: {
       dot: 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]',
@@ -27,7 +82,7 @@ export function TopBar({ sidebarOpen, onToggleSidebar, health }: TopBarProps) {
   }[health.status];
 
   return (
-    <header className="pointer-events-auto flex h-12 shrink-0 items-center justify-between gap-3 border-b border-blue-400/15 bg-[#050914]/92 px-3 backdrop-blur-xl">
+    <header className="pointer-events-auto flex h-12 shrink-0 items-center justify-between gap-2 border-b border-blue-400/15 bg-[#050914]/92 px-3 backdrop-blur-xl">
       <div className="flex items-center gap-2.5">
         <button
           type="button"
@@ -51,7 +106,7 @@ export function TopBar({ sidebarOpen, onToggleSidebar, health }: TopBarProps) {
             <div className="flex items-center gap-1.5 text-sm font-semibold tracking-tight text-white">
               Flight Trace
               <span className="hidden rounded bg-blue-500/15 px-1.5 py-0.5 font-mono text-[9px] font-medium tracking-wider text-sky-300 ring-1 ring-sky-400/30 sm:inline">
-                EARTH 3D
+                LIVE 3D
               </span>
             </div>
             <div className="hidden text-[10px] tracking-[0.16em] text-slate-500 uppercase sm:block">
@@ -63,19 +118,27 @@ export function TopBar({ sidebarOpen, onToggleSidebar, health }: TopBarProps) {
 
       <div className="flex items-center gap-2">
         <div
-          className="hidden items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] md:flex"
-          title={
-            health.data?.aviationProvider.note ??
-            'Live OpenSky Network integration is scheduled for Phase 3.'
-          }
+          className="hidden items-center gap-1.5 rounded-full border border-blue-400/20 bg-blue-500/[0.06] px-2.5 py-1 text-[11px] sm:flex"
+          title="Currently tracked aircraft from live OpenSky feed"
         >
-          <Radio className="h-3.5 w-3.5 text-sky-400/70" />
-          <span className="text-slate-400">OpenSky:</span>
-          <span className="font-medium text-slate-200">Phase 3 Pending</span>
+          <Plane className="h-3 w-3 text-sky-400" />
+          <span className="font-mono font-semibold text-white tabular-nums">
+            {aircraftCount.toLocaleString('en-US')}
+          </span>
+          <span className="hidden text-slate-400 lg:inline">tracked</span>
         </div>
 
         <div
           className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px]"
+          title={feedStatus?.message ?? 'Socket.IO real-time telemetry feed'}
+        >
+          <Radio className="h-3.5 w-3.5 text-sky-400/70" />
+          <span className={`h-1.5 w-1.5 rounded-full ${feedBadge.dot}`} />
+          <span className={`font-medium ${feedBadge.text}`}>{feedBadge.label}</span>
+        </div>
+
+        <div
+          className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] md:flex"
           title={
             health.status === 'online' && health.data
               ? `Server v${health.data.version} • Uptime ${health.data.uptimeSeconds}s`

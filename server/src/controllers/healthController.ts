@@ -1,29 +1,36 @@
 import type { Request, Response } from 'express';
 import type { HealthResponse } from '@flight-trace/shared';
 import { config } from '../config/env.js';
+import type { AircraftTrackingService } from '../services/aviation/AircraftTrackingService.js';
 
-export function createHealthController(getConnectedClients: () => number) {
+export function createHealthController(
+  getConnectedClients: () => number,
+  trackingService: AircraftTrackingService,
+) {
   return (_req: Request, res: Response<HealthResponse>): void => {
-    const openskyConfigured = Boolean(config.opensky.clientId && config.opensky.clientSecret);
+    const feedStatus = trackingService.getStatus();
 
     const response: HealthResponse = {
-      status: 'ok',
+      status: feedStatus.status === 'offline' ? 'degraded' : 'ok',
       service: 'flight-trace-server',
       version: '0.1.0',
       environment: config.nodeEnv,
-      phase: 'Phase 1–2 (Foundation & 3D Globe)',
+      phase: 'Phase 3 (Real-Time Aircraft Tracking)',
       timestamp: new Date().toISOString(),
       uptimeSeconds: Math.floor(process.uptime()),
       connectedClients: getConnectedClients(),
       aviationProvider: {
-        name: 'OpenSky Network',
-        credentialsConfigured: openskyConfigured,
-        active: false,
-        status: 'not_configured',
-        pollIntervalMs: config.opensky.pollIntervalMs,
-        note: openskyConfigured
-          ? 'Credentials detected on server. Live polling activates in Phase 3.'
-          : 'No OpenSky OAuth2 credentials set. Live polling activates in Phase 3.',
+        name: feedStatus.provider,
+        credentialsConfigured: trackingService.isCredentialsConfigured(),
+        authMode: feedStatus.authMode,
+        active: trackingService.isPollingActive(),
+        status: feedStatus.status,
+        aircraftCount: feedStatus.aircraftCount,
+        lastUpdatedMs: feedStatus.lastUpdatedMs,
+        isStale: feedStatus.isStale,
+        rateLimitRemaining: feedStatus.rateLimitRemaining,
+        pollIntervalMs: feedStatus.pollIntervalMs,
+        note: feedStatus.message,
       },
       database: {
         configured: Boolean(config.databaseUrl),

@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CameraTelemetry, ImageryLayerId, TerrainMode } from '@flight-trace/shared';
+import type {
+  AircraftState,
+  CameraTelemetry,
+  ImageryLayerId,
+  TerrainMode,
+} from '@flight-trace/shared';
+import { AircraftLayer } from '@/aircraft/AircraftLayer';
+import { AircraftInfoPanel } from '@/components/aircraft/AircraftInfoPanel';
 import { GlobeViewer } from '@/components/globe/GlobeViewer';
 import { NavigationControls } from '@/components/globe/NavigationControls';
 import { TelemetryBar } from '@/components/globe/TelemetryBar';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { TopBar } from '@/components/layout/TopBar';
 import type { GlobeController } from '@/globe/GlobeController';
+import { useAircraftStream } from '@/hooks/useAircraftStream';
 import { useBackendHealth } from '@/hooks/useBackendHealth';
 import type { CameraPreset } from '@/types/globe';
 
@@ -16,6 +24,7 @@ function getInitialSidebarState(): boolean {
 
 export function TrackingDashboard() {
   const controllerRef = useRef<GlobeController | null>(null);
+  const aircraftLayerRef = useRef<AircraftLayer | null>(null);
   const [globeReady, setGlobeReady] = useState(false);
   const [ionTokenConfigured, setIonTokenConfigured] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(getInitialSidebarState);
@@ -28,11 +37,60 @@ export function TrackingDashboard() {
 
   const health = useBackendHealth();
 
-  const handleControllerReady = useCallback((controller: GlobeController | null) => {
-    controllerRef.current = controller;
-    setGlobeReady(Boolean(controller));
-    setIonTokenConfigured(controller?.isIonTokenConfigured() ?? false);
+  const handleStreamSnapshot = useCallback((aircraft: AircraftState[]) => {
+    aircraftLayerRef.current?.applySnapshot(aircraft);
   }, []);
+
+  const handleStreamUpdate = useCallback((updated: AircraftState[], removedIcao24s: string[]) => {
+    aircraftLayerRef.current?.applyUpdate(updated, removedIcao24s);
+  }, []);
+
+  const {
+    connectionState,
+    feedStatus,
+    aircraftList,
+    aircraftCount,
+    selectedIcao24,
+    selectedAircraft,
+    selectAircraft,
+    getAircraftSnapshot,
+  } = useAircraftStream({
+    onSnapshot: handleStreamSnapshot,
+    onUpdate: handleStreamUpdate,
+  });
+
+  // Keep Cesium highlight ring synchronized with React selection state.
+  const selectedIcao24Ref = useRef<string | null>(selectedIcao24);
+  selectedIcao24Ref.current = selectedIcao24;
+
+  useEffect(() => {
+    aircraftLayerRef.current?.setSelectedIcao24(selectedIcao24);
+  }, [selectedIcao24]);
+
+  const handleControllerReady = useCallback(
+    (controller: GlobeController | null) => {
+      // Tear down previous aircraft layer before re-attaching (React StrictMode safe).
+      aircraftLayerRef.current?.destroy();
+      aircraftLayerRef.current = null;
+
+      controllerRef.current = controller;
+      setGlobeReady(Boolean(controller));
+      setIonTokenConfigured(controller?.isIonTokenConfigured() ?? false);
+
+      if (controller) {
+        const layer = new AircraftLayer(controller.getViewer(), (icao24) => {
+          selectAircraft(icao24);
+        });
+        aircraftLayerRef.current = layer;
+        const current = getAircraftSnapshot();
+        if (current.length > 0) {
+          layer.applySnapshot(current);
+        }
+        layer.setSelectedIcao24(selectedIcao24Ref.current);
+      }
+    },
+    [getAircraftSnapshot, selectAircraft],
+  );
 
   const handleLayerChange = useCallback(
     (layerId: ImageryLayerId, _fallbackUsed: boolean, warning: string | null) => {
@@ -59,6 +117,22 @@ export function TrackingDashboard() {
 
   const handleSelectPreset = useCallback((preset: CameraPreset) => {
     controllerRef.current?.flyToPreset(preset);
+  }, []);
+
+  const handleSelectAircraftFromSearch = useCallback(
+    (aircraft: AircraftState) => {
+      selectAircraft(aircraft.icao24);
+      if (aircraft.latitude !== null && aircraft.longitude !== null) {
+        controllerRef.current?.flyToCoordinates(aircraft.latitude, aircraft.longitude, 500_000);
+      }
+    },
+    [selectAircraft],
+  );
+
+  const handleCenterOnAircraft = useCallback((aircraft: AircraftState) => {
+    if (aircraft.latitude !== null && aircraft.longitude !== null) {
+      controllerRef.current?.flyToCoordinates(aircraft.latitude, aircraft.longitude, 320_000);
+    }
   }, []);
 
   const handleCloseMobileSidebar = useCallback(() => {
@@ -99,12 +173,15 @@ export function TrackingDashboard() {
         case 'r':
           controller.resetView();
           break;
+        case 'escape':
+          selectAircraft(null);
+          break;
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [selectAircraft]);
 
   return (
     <div
@@ -128,6 +205,9 @@ export function TrackingDashboard() {
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
           health={health}
+          connectionState={connectionState}
+          feedStatus={feedStatus}
+          aircraftCount={aircraftCount}
         />
 
         <div className="relative flex min-h-0 flex-1">
@@ -138,14 +218,27 @@ export function TrackingDashboard() {
             ionTokenConfigured={ionTokenConfigured}
             layerWarning={layerWarning}
             terrainWarning={terrainWarning}
-            health={health}
+            connectionState={connectionState}
+            feedStatus={feedStatus}
+            aircraftList={aircraftList}
+            selectedIcao24={selectedIcao24}
             onCloseMobile={handleCloseMobileSidebar}
             onSelectLayer={handleSelectLayer}
             onSelectTerrain={handleSelectTerrain}
             onSelectPreset={handleSelectPreset}
+            onSelectAircraft={handleSelectAircraftFromSearch}
           />
 
           <div className="relative flex-1">
+            {selectedAircraft && (
+              <AircraftInfoPanel
+                aircraft={selectedAircraft}
+                isStale={Boolean(feedStatus?.isStale)}
+                onCenter={handleCenterOnAircraft}
+                onClose={() => selectAircraft(null)}
+              />
+            )}
+
             <div className="pointer-events-auto absolute right-3 bottom-3 sm:right-4 sm:bottom-4">
               <NavigationControls
                 onZoomIn={() => controllerRef.current?.zoomIn()}

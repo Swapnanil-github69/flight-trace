@@ -4,8 +4,12 @@ import { config } from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFoundHandler } from './middleware/notFound.js';
 import { createApiRouter } from './routes/index.js';
+import type { AircraftTrackingService } from './services/aviation/AircraftTrackingService.js';
 
-export function createApp(getConnectedClients: () => number): Express {
+export function createApp(
+  getConnectedClients: () => number,
+  trackingService: AircraftTrackingService,
+): Express {
   const app = express();
 
   app.disable('x-powered-by');
@@ -17,7 +21,7 @@ export function createApp(getConnectedClients: () => number): Express {
   );
   app.use(express.json({ limit: '1mb' }));
 
-  app.use('/api', createApiRouter(getConnectedClients));
+  app.use('/api', createApiRouter(getConnectedClients, trackingService));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
