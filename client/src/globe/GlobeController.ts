@@ -685,26 +685,27 @@ export class GlobeController {
 
   /**
    * One-shot smooth focus toward a geographic coordinate (used by aircraft
-   * search/info panel "Center" action).
+   * search/info panel "Zoom to 3D Aircraft" action).
    */
   public flyToCoordinates(
     latitude: number,
     longitude: number,
-    altitudeMeters = 450_000,
+    rangeMeters = 320_000,
+    targetAltitudeMeters = 0,
     durationSeconds = 1.1,
   ): void {
     if (this.destroyed) return;
     this.viewer.camera.cancelFlight();
 
-    const target = Cartesian3.fromDegrees(longitude, latitude, 0);
+    const target = Cartesian3.fromDegrees(longitude, latitude, Math.max(0, targetAltitudeMeters));
     this.scratchSphere.center = target;
     this.scratchSphere.radius = 0;
 
     this.viewer.camera.flyToBoundingSphere(this.scratchSphere, {
       offset: new HeadingPitchRange(
         Number.isFinite(this.viewer.camera.heading) ? this.viewer.camera.heading : 0,
-        CesiumMath.toRadians(-55),
-        Math.max(15_000, altitudeMeters),
+        CesiumMath.toRadians(targetAltitudeMeters > 0 ? -28 : -55),
+        Math.max(400, rangeMeters),
       ),
       duration: durationSeconds,
       easingFunction: EasingFunction.QUADRATIC_IN_OUT,

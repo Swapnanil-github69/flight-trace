@@ -11,6 +11,9 @@ export interface AircraftStatusPayload {
   rateLimitRemaining: number | null;
   retryAfterSeconds: number | null;
   pollIntervalMs: number;
+  receivedCount: number;
+  changedCoordinatesCount: number;
+  staleAircraftCount: number;
   message: string;
 }
 
@@ -18,6 +21,7 @@ export interface AircraftSnapshotPayload {
   timestampMs: number;
   provider: string;
   isStale: boolean;
+  pollIntervalMs: number;
   aircraft: AircraftState[];
 }
 
@@ -27,6 +31,9 @@ export interface AircraftUpdatePayload {
   updated: AircraftState[];
   removedIcao24s: string[];
   totalCount: number;
+  receivedCount: number;
+  changedCoordinatesCount: number;
+  staleAircraftCount: number;
 }
 
 export interface ServerToClientEvents {

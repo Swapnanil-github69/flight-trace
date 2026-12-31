@@ -17,7 +17,7 @@ import type {
 } from '@flight-trace/shared';
 import { CAMERA_PRESETS } from '@/globe/cameraPresets';
 import { IMAGERY_LAYERS } from '@/globe/imageryProviders';
-import type { SocketConnectionState } from '@/hooks/useAircraftStream';
+import type { PipelineDiagnostics, SocketConnectionState } from '@/hooks/useAircraftStream';
 import type { CameraPreset } from '@/types/globe';
 import { formatAltitudeFeetShort, formatRelativeTime } from '@/utils/aviationFormat';
 
@@ -30,6 +30,7 @@ interface SidebarProps {
   terrainWarning: string | null;
   connectionState: SocketConnectionState;
   feedStatus: AircraftStatusPayload | null;
+  diagnostics: PipelineDiagnostics;
   aircraftList: AircraftState[];
   selectedIcao24: string | null;
   onCloseMobile: () => void;
@@ -50,6 +51,7 @@ export const Sidebar = memo(function Sidebar({
   terrainWarning,
   connectionState,
   feedStatus,
+  diagnostics,
   aircraftList,
   selectedIcao24,
   onCloseMobile,
@@ -188,6 +190,38 @@ export const Sidebar = memo(function Sidebar({
               <span>Showing last cached snapshot. Live refresh will resume automatically.</span>
             </div>
           )}
+
+          {/* Compact Pipeline Diagnostics */}
+          <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 border-t border-white/5 pt-2 font-mono text-[10px] text-slate-400">
+            <div>
+              <dt className="text-slate-500">Poll</dt>
+              <dd className="text-slate-200">{Math.round(diagnostics.pollIntervalMs / 1000)}s</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Moved</dt>
+              <dd className="text-sky-300">
+                {diagnostics.lastChangedCoordinatesCount.toLocaleString('en-US')}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Received</dt>
+              <dd className="text-slate-200">
+                {diagnostics.lastReceivedCount.toLocaleString('en-US')}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Stale (&gt;2m)</dt>
+              <dd className={diagnostics.staleAircraftCount > 0 ? 'text-amber-300' : 'text-slate-200'}>
+                {diagnostics.staleAircraftCount.toLocaleString('en-US')}
+              </dd>
+            </div>
+            <div className="col-span-2 flex justify-between text-[9px] text-slate-500">
+              <span>UI Update</span>
+              <span className="text-slate-300">
+                {formatRelativeTime(diagnostics.lastFrontendUpdateMs, nowMs)}
+              </span>
+            </div>
+          </dl>
         </section>
 
         {/* Live Aircraft Search */}

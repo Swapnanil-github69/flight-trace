@@ -2,7 +2,12 @@ import http from 'node:http';
 import { createApp } from './app.js';
 import { config } from './config/env.js';
 import { AircraftTrackingService } from './services/aviation/AircraftTrackingService.js';
+import { AdsbDbMetadataProvider } from './services/metadata/AdsbDbMetadataProvider.js';
+import { AircraftMetadataService } from './services/metadata/AircraftMetadataService.js';
+import { HexDbMetadataProvider } from './services/metadata/HexDbMetadataProvider.js';
 import { OpenSkyProvider } from './services/opensky/OpenSkyProvider.js';
+import { AdsbDbRouteProvider } from './services/routes/AdsbDbRouteProvider.js';
+import { FlightRouteService } from './services/routes/FlightRouteService.js';
 import { attachSocketServer } from './sockets/index.js';
 import { logger } from './utils/logger.js';
 
@@ -14,6 +19,13 @@ const openskyProvider = new OpenSkyProvider({
   allowAnonymous: config.opensky.allowAnonymous,
   timeoutMs: config.opensky.timeoutMs,
 });
+
+const metadataService = new AircraftMetadataService([
+  new HexDbMetadataProvider(8_000),
+  new AdsbDbMetadataProvider(8_000),
+]);
+
+const routeService = new FlightRouteService([new AdsbDbRouteProvider(8_000)]);
 
 const trackingService = new AircraftTrackingService(openskyProvider, {
   pollIntervalMs: config.opensky.pollIntervalMs,
@@ -27,7 +39,12 @@ const trackingService = new AircraftTrackingService(openskyProvider, {
   },
 });
 
-const app = createApp(() => ioRef?.engine.clientsCount ?? 0, trackingService);
+const app = createApp(
+  () => ioRef?.engine.clientsCount ?? 0,
+  trackingService,
+  metadataService,
+  routeService,
+);
 const httpServer = http.createServer(app);
 const io = attachSocketServer(httpServer, trackingService);
 ioRef = io;
@@ -46,6 +63,8 @@ httpServer.listen(config.port, () => {
     authMode: openskyProvider.getAuthMode(),
     pollIntervalMs: config.opensky.pollIntervalMs,
     bboxConfigured: Boolean(config.opensky.bounds),
+    metadataProviders: ['HexDB', 'ADSBdb'],
+    routeProviders: ['ADSBdb'],
   });
 
   trackingService.start();

@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AircraftState,
+  CameraFollowMode,
   CameraTelemetry,
+  FlightRouteInfo,
   ImageryLayerId,
   TerrainMode,
 } from '@flight-trace/shared';
-import { AircraftLayer } from '@/aircraft/AircraftLayer';
+import { AircraftRenderingService } from '@/aircraft/AircraftRenderingService';
+import { FlightRouteService } from '@/aircraft/FlightRouteService';
+import { FlightTrailService } from '@/aircraft/FlightTrailService';
 import { AircraftInfoPanel } from '@/components/aircraft/AircraftInfoPanel';
 import { GlobeViewer } from '@/components/globe/GlobeViewer';
 import { NavigationControls } from '@/components/globe/NavigationControls';
@@ -13,8 +17,10 @@ import { TelemetryBar } from '@/components/globe/TelemetryBar';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { TopBar } from '@/components/layout/TopBar';
 import type { GlobeController } from '@/globe/GlobeController';
+import { useAircraftMetadata } from '@/hooks/useAircraftMetadata';
 import { useAircraftStream } from '@/hooks/useAircraftStream';
 import { useBackendHealth } from '@/hooks/useBackendHealth';
+import { fetchAircraftTrail, fetchFlightRoute } from '@/services/flightDataApi';
 import type { CameraPreset } from '@/types/globe';
 
 function getInitialSidebarState(): boolean {
@@ -24,7 +30,10 @@ function getInitialSidebarState(): boolean {
 
 export function TrackingDashboard() {
   const controllerRef = useRef<GlobeController | null>(null);
-  const aircraftLayerRef = useRef<AircraftLayer | null>(null);
+  const rendererRef = useRef<AircraftRenderingService | null>(null);
+  const trailServiceRef = useRef<FlightTrailService | null>(null);
+  const routeServiceRef = useRef<FlightRouteService | null>(null);
+
   const [globeReady, setGlobeReady] = useState(false);
   const [ionTokenConfigured, setIonTokenConfigured] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(getInitialSidebarState);
@@ -36,19 +45,54 @@ export function TrackingDashboard() {
   const [terrainWarning, setTerrainWarning] = useState<string | null>(null);
   const [pendingTiles, setPendingTiles] = useState(0);
 
+  const [modelsEnabled, setModelsEnabled] = useState(true);
+  const [showTrail, setShowTrail] = useState(true);
+  const [showRoute, setShowRoute] = useState(true);
+  const [followMode, setFollowMode] = useState<CameraFollowMode>('free');
+  const [selectedRoute, setSelectedRoute] = useState<FlightRouteInfo | null>(null);
+  const [isLoadingRoute, setIsLoadingRoute] = useState(false);
+
   const health = useBackendHealth();
 
-  const handleStreamSnapshot = useCallback((aircraft: AircraftState[]) => {
-    aircraftLayerRef.current?.applySnapshot(aircraft);
+  const selectedIcao24Ref = useRef<string | null>(null);
+  const selectedRouteRef = useRef<FlightRouteInfo | null>(null);
+  selectedRouteRef.current = selectedRoute;
+
+  const handleStreamSnapshot = useCallback((aircraft: AircraftState[], pollIntervalMs: number) => {
+    rendererRef.current?.applySnapshot(aircraft, pollIntervalMs);
   }, []);
 
   const handleStreamUpdate = useCallback((updated: AircraftState[], removedIcao24s: string[]) => {
-    aircraftLayerRef.current?.applyUpdate(updated, removedIcao24s);
+    rendererRef.current?.applyUpdate(updated, removedIcao24s);
+
+    const activeId = selectedIcao24Ref.current;
+    if (!activeId) return;
+    const match = updated.find((ac) => ac.icao24.toLowerCase() === activeId);
+    if (match && match.latitude !== null && match.longitude !== null) {
+      const altMeters = match.onGround
+        ? 20
+        : Math.max(20, match.geometricAltitudeMeters ?? match.barometricAltitudeMeters ?? 0);
+      trailServiceRef.current?.appendPoint(activeId, {
+        lat: match.latitude,
+        lon: match.longitude,
+        altMeters,
+        timestampMs: match.positionUpdatedMs ?? match.lastContactMs,
+      });
+      if (selectedRouteRef.current) {
+        routeServiceRef.current?.update(
+          selectedRouteRef.current,
+          match.latitude,
+          match.longitude,
+          altMeters,
+        );
+      }
+    }
   }, []);
 
   const {
     connectionState,
     feedStatus,
+    diagnostics,
     aircraftList,
     aircraftCount,
     selectedIcao24,
@@ -60,37 +104,161 @@ export function TrackingDashboard() {
     onUpdate: handleStreamUpdate,
   });
 
-  // Keep Cesium highlight ring synchronized with React selection state.
-  const selectedIcao24Ref = useRef<string | null>(selectedIcao24);
   selectedIcao24Ref.current = selectedIcao24;
 
+  const { metadataMap, selectedMetadata, isLoadingSelected, requestBatch } =
+    useAircraftMetadata(selectedIcao24);
+
+  const metadataMapRef = useRef(metadataMap);
+  metadataMapRef.current = metadataMap;
+
+  const selectedAircraftRef = useRef(selectedAircraft);
+  selectedAircraftRef.current = selectedAircraft;
+
+  const pollIntervalRef = useRef(diagnostics.pollIntervalMs);
+  pollIntervalRef.current = diagnostics.pollIntervalMs;
+
   useEffect(() => {
-    aircraftLayerRef.current?.setSelectedIcao24(selectedIcao24);
+    rendererRef.current?.setPollIntervalMs(diagnostics.pollIntervalMs);
+  }, [diagnostics.pollIntervalMs]);
+
+  // Sync enriched metadata into 3D renderer.
+  useEffect(() => {
+    rendererRef.current?.setMetadataMap(metadataMap);
+  }, [metadataMap]);
+
+  // Sync selection, follow reset, trail hydration, and verified route lookup.
+  useEffect(() => {
+    rendererRef.current?.setSelectedIcao24(selectedIcao24);
+    if (!selectedIcao24) {
+      setFollowMode('free');
+      rendererRef.current?.setCameraFollowMode('free');
+      setSelectedRoute(null);
+      setIsLoadingRoute(false);
+      trailServiceRef.current?.clear();
+      routeServiceRef.current?.clear();
+      return;
+    }
+
+    const controller = new AbortController();
+    const ac = selectedAircraftRef.current;
+
+    fetchAircraftTrail(selectedIcao24, controller.signal)
+      .then((points) => {
+        if (controller.signal.aborted) return;
+        const currentPoint =
+          ac && ac.latitude !== null && ac.longitude !== null
+            ? {
+                lat: ac.latitude,
+                lon: ac.longitude,
+                altMeters: ac.onGround
+                  ? 20
+                  : Math.max(20, ac.geometricAltitudeMeters ?? ac.barometricAltitudeMeters ?? 0),
+                timestampMs: ac.positionUpdatedMs ?? ac.lastContactMs,
+              }
+            : undefined;
+        trailServiceRef.current?.setTrail(selectedIcao24, points, currentPoint);
+      })
+      .catch(() => {
+        // Keep trail empty gracefully on error.
+      });
+
+    const callsign = ac?.callsign?.trim();
+    if (callsign) {
+      setIsLoadingRoute(true);
+      setSelectedRoute(null);
+      routeServiceRef.current?.clear();
+      fetchFlightRoute(callsign, controller.signal)
+        .then((route) => {
+          if (controller.signal.aborted) return;
+          setSelectedRoute(route);
+          const alt =
+            ac && !ac.onGround
+              ? Math.max(20, ac.geometricAltitudeMeters ?? ac.barometricAltitudeMeters ?? 0)
+              : 20;
+          routeServiceRef.current?.update(
+            route,
+            ac?.latitude ?? null,
+            ac?.longitude ?? null,
+            alt,
+          );
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setSelectedRoute(null);
+            routeServiceRef.current?.clear();
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setIsLoadingRoute(false);
+          }
+        });
+    } else {
+      setSelectedRoute(null);
+      setIsLoadingRoute(false);
+      routeServiceRef.current?.clear();
+    }
+
+    return () => {
+      controller.abort();
+    };
   }, [selectedIcao24]);
+
+  useEffect(() => {
+    rendererRef.current?.setModelsEnabled(modelsEnabled);
+  }, [modelsEnabled]);
+
+  useEffect(() => {
+    trailServiceRef.current?.setVisible(showTrail);
+  }, [showTrail]);
+
+  useEffect(() => {
+    routeServiceRef.current?.setVisible(showRoute);
+  }, [showRoute]);
+
+  useEffect(() => {
+    rendererRef.current?.setCameraFollowMode(followMode);
+  }, [followMode]);
 
   const handleControllerReady = useCallback(
     (controller: GlobeController | null) => {
-      // Tear down previous aircraft layer before re-attaching (React StrictMode safe).
-      aircraftLayerRef.current?.destroy();
-      aircraftLayerRef.current = null;
+      rendererRef.current?.destroy();
+      rendererRef.current = null;
+      trailServiceRef.current?.destroy();
+      trailServiceRef.current = null;
+      routeServiceRef.current?.destroy();
+      routeServiceRef.current = null;
 
       controllerRef.current = controller;
       setGlobeReady(Boolean(controller));
       setIonTokenConfigured(controller?.isIonTokenConfigured() ?? false);
 
       if (controller) {
-        const layer = new AircraftLayer(controller.getViewer(), (icao24) => {
-          selectAircraft(icao24);
+        const viewer = controller.getViewer();
+        trailServiceRef.current = new FlightTrailService(viewer);
+        trailServiceRef.current.setVisible(true);
+        routeServiceRef.current = new FlightRouteService(viewer);
+        routeServiceRef.current.setVisible(true);
+
+        const renderer = new AircraftRenderingService(viewer, {
+          onSelectAircraft: (icao24) => {
+            selectAircraft(icao24);
+          },
+          onRequestMetadataBatch: (icao24s) => {
+            requestBatch(icao24s);
+          },
         });
-        aircraftLayerRef.current = layer;
+        rendererRef.current = renderer;
+        renderer.setMetadataMap(metadataMapRef.current);
         const current = getAircraftSnapshot();
         if (current.length > 0) {
-          layer.applySnapshot(current);
+          renderer.applySnapshot(current, pollIntervalRef.current);
         }
-        layer.setSelectedIcao24(selectedIcao24Ref.current);
+        renderer.setSelectedIcao24(selectedIcao24Ref.current);
       }
     },
-    [getAircraftSnapshot, selectAircraft],
+    [getAircraftSnapshot, requestBatch, selectAircraft],
   );
 
   const handleLayerChange = useCallback(
@@ -121,6 +289,7 @@ export function TrackingDashboard() {
   }, []);
 
   const handleSelectPreset = useCallback((preset: CameraPreset) => {
+    setFollowMode('free');
     controllerRef.current?.flyToPreset(preset);
   }, []);
 
@@ -128,7 +297,10 @@ export function TrackingDashboard() {
     (aircraft: AircraftState) => {
       selectAircraft(aircraft.icao24);
       if (aircraft.latitude !== null && aircraft.longitude !== null) {
-        controllerRef.current?.flyToCoordinates(aircraft.latitude, aircraft.longitude, 500_000);
+        const alt = aircraft.onGround
+          ? 20
+          : Math.max(20, aircraft.geometricAltitudeMeters ?? aircraft.barometricAltitudeMeters ?? 10_000);
+        controllerRef.current?.flyToCoordinates(aircraft.latitude, aircraft.longitude, 280_000, alt);
       }
     },
     [selectAircraft],
@@ -136,7 +308,13 @@ export function TrackingDashboard() {
 
   const handleCenterOnAircraft = useCallback((aircraft: AircraftState) => {
     if (aircraft.latitude !== null && aircraft.longitude !== null) {
-      controllerRef.current?.flyToCoordinates(aircraft.latitude, aircraft.longitude, 320_000);
+      const aircraftAlt = aircraft.onGround
+        ? 20
+        : Math.max(
+            20,
+            aircraft.geometricAltitudeMeters ?? aircraft.barometricAltitudeMeters ?? 10_000,
+          );
+      controllerRef.current?.flyToCoordinates(aircraft.latitude, aircraft.longitude, 1_400, aircraftAlt);
     }
   }, []);
 
@@ -154,8 +332,10 @@ export function TrackingDashboard() {
   const handleZoomOut = useCallback(() => controllerRef.current?.zoomOut(), []);
   const handleToggleTilt = useCallback(() => controllerRef.current?.toggleTilt(), []);
   const handleCloseAircraft = useCallback(() => selectAircraft(null), [selectAircraft]);
+  const handleToggleModels = useCallback(() => setModelsEnabled((v) => !v), []);
+  const handleToggleTrail = useCallback(() => setShowTrail((v) => !v), []);
+  const handleToggleRoute = useCallback(() => setShowRoute((v) => !v), []);
 
-  // Keyboard shortcuts for quick navigation (M, +, -, T, N, R, Esc).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -185,6 +365,7 @@ export function TrackingDashboard() {
           controller.resetNorth();
           break;
         case 'r':
+          setFollowMode('free');
           controller.resetView();
           break;
         case 'escape':
@@ -202,7 +383,6 @@ export function TrackingDashboard() {
       data-sidebar-open={sidebarOpen ? 'true' : 'false'}
       className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#04070e]"
     >
-      {/* Full-viewport single CesiumJS Scene (2D Map & 3D Globe) */}
       <div className="absolute inset-0">
         <GlobeViewer
           onControllerReady={handleControllerReady}
@@ -214,7 +394,6 @@ export function TrackingDashboard() {
         />
       </div>
 
-      {/* Overlay UI Shell */}
       <div className="pointer-events-none relative z-10 flex h-full w-full flex-col">
         <TopBar
           sidebarOpen={sidebarOpen}
@@ -235,6 +414,7 @@ export function TrackingDashboard() {
             terrainWarning={terrainWarning}
             connectionState={connectionState}
             feedStatus={feedStatus}
+            diagnostics={diagnostics}
             aircraftList={aircraftList}
             selectedIcao24={selectedIcao24}
             onCloseMobile={handleCloseMobileSidebar}
@@ -248,7 +428,19 @@ export function TrackingDashboard() {
             {selectedAircraft && (
               <AircraftInfoPanel
                 aircraft={selectedAircraft}
+                metadata={selectedMetadata}
+                route={selectedRoute}
+                isLoadingMetadata={isLoadingSelected}
+                isLoadingRoute={isLoadingRoute}
                 isStale={Boolean(feedStatus?.isStale)}
+                modelsEnabled={modelsEnabled}
+                showTrail={showTrail}
+                showRoute={showRoute}
+                followMode={followMode}
+                onToggleModels={handleToggleModels}
+                onToggleTrail={handleToggleTrail}
+                onToggleRoute={handleToggleRoute}
+                onChangeFollowMode={setFollowMode}
                 onCenter={handleCenterOnAircraft}
                 onClose={handleCloseAircraft}
               />

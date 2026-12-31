@@ -16,49 +16,65 @@
 export type PositionSource = 'adsb' | 'asterix' | 'mlat' | 'flarm' | 'unknown';
 
 export interface AircraftState {
-  /** Unique ICAO 24-bit transponder address in lowercase hex (e.g. "3c6444"). */
   icao24: string;
-  /** Trimmed flight callsign if broadcast, otherwise null. */
   callsign: string | null;
-  /** Country derived from ICAO24 registration block, if provided. */
   originCountry: string | null;
-  /** WGS84 latitude in decimal degrees. */
   latitude: number | null;
-  /** WGS84 longitude in decimal degrees. */
   longitude: number | null;
-  /** Barometric altitude in meters. */
   barometricAltitudeMeters: number | null;
-  /** Geometric (GNSS) altitude in meters. */
   geometricAltitudeMeters: number | null;
-  /** Ground speed in meters per second. */
   groundSpeedMps: number | null;
-  /** True track/heading clockwise from geographic north in degrees (0–360). */
   headingDegrees: number | null;
-  /** Vertical speed in meters per second (positive = climbing). */
   verticalRateMps: number | null;
-  /** True if transponder reports aircraft is on the surface. */
   onGround: boolean;
-  /** Unix epoch timestamp (ms) of the last contact received by the provider. */
   lastContactMs: number;
-  /** Unix epoch timestamp (ms) when position was last updated, if available. */
   positionUpdatedMs: number | null;
-  /** Transponder squawk code, if supplied by provider. */
   squawk?: string | null;
-  /** Source technology for the position estimate, if supplied. */
   positionSource?: PositionSource;
-  /** Name of the upstream provider supplying this record. */
   provider: string;
-  /** Optional metadata enriched from secondary sources (never fabricated). */
   metadata?: AircraftMetadata;
 }
 
 export interface AircraftMetadata {
-  /** ICAO aircraft type designator (e.g. "A320", "B738"). */
+  icao24: string;
   icaoTypeCode: string | null;
-  /** Aircraft registration tail number (e.g. "D-AIUC"). */
+  typeName: string | null;
+  manufacturer: string | null;
   registration: string | null;
-  /** Operator / airline name if sourced from verified metadata. */
   operator: string | null;
+  operatorIcao: string | null;
+  source: string | null;
+  fetchedAtMs: number;
+  unavailable?: boolean;
+}
+
+export interface FlightTrailPoint {
+  lat: number;
+  lon: number;
+  altMeters: number;
+  timestampMs: number;
+}
+
+export interface AirportInfo {
+  icao: string | null;
+  iata: string | null;
+  name: string | null;
+  municipality: string | null;
+  country: string | null;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+export interface FlightRouteInfo {
+  callsign: string;
+  flightNumber: string | null;
+  airlineName: string | null;
+  airlineIcao: string | null;
+  origin: AirportInfo | null;
+  destination: AirportInfo | null;
+  source: string | null;
+  fetchedAtMs: number;
+  unavailable?: boolean;
 }
 
 export type DataFeedStatus =

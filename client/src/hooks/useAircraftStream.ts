@@ -9,14 +9,23 @@ import { createAircraftSocket } from '@/services/aircraftSocket';
 
 export type SocketConnectionState = 'connecting' | 'connected' | 'disconnected';
 
+export interface PipelineDiagnostics {
+  lastFrontendUpdateMs: number | null;
+  lastReceivedCount: number;
+  lastChangedCoordinatesCount: number;
+  staleAircraftCount: number;
+  pollIntervalMs: number;
+}
+
 export interface AircraftStreamHandlers {
-  onSnapshot?: (aircraft: AircraftState[]) => void;
+  onSnapshot?: (aircraft: AircraftState[], pollIntervalMs: number) => void;
   onUpdate?: (updated: AircraftState[], removedIcao24s: string[]) => void;
 }
 
 export interface UseAircraftStreamResult {
   connectionState: SocketConnectionState;
   feedStatus: AircraftStatusPayload | null;
+  diagnostics: PipelineDiagnostics;
   aircraftList: AircraftState[];
   aircraftCount: number;
   selectedIcao24: string | null;
@@ -25,14 +34,16 @@ export interface UseAircraftStreamResult {
   getAircraftSnapshot: () => AircraftState[];
 }
 
-/**
- * Manages the Socket.IO connection to Flight Trace's backend aviation cache.
- * Handles snapshots on connect/reconnect, compact delta updates, status
- * transitions, and stable ICAO24 selection state.
- */
 export function useAircraftStream(handlers: AircraftStreamHandlers = {}): UseAircraftStreamResult {
   const [connectionState, setConnectionState] = useState<SocketConnectionState>('connecting');
   const [feedStatus, setFeedStatus] = useState<AircraftStatusPayload | null>(null);
+  const [diagnostics, setDiagnostics] = useState<PipelineDiagnostics>({
+    lastFrontendUpdateMs: null,
+    lastReceivedCount: 0,
+    lastChangedCoordinatesCount: 0,
+    staleAircraftCount: 0,
+    pollIntervalMs: 90_000,
+  });
   const [aircraftList, setAircraftList] = useState<AircraftState[]>([]);
   const [selectedIcao24, setSelectedIcao24] = useState<string | null>(null);
 
@@ -43,7 +54,6 @@ export function useAircraftStream(handlers: AircraftStreamHandlers = {}): UseAir
 
   const publishList = useCallback(() => {
     setAircraftList(Array.from(mapRef.current.values()));
-    // Clear selection cleanly if the aircraft left the live feed.
     if (selectedRef.current && !mapRef.current.has(selectedRef.current)) {
       selectedRef.current = null;
       setSelectedIcao24(null);
@@ -79,6 +89,14 @@ export function useAircraftStream(handlers: AircraftStreamHandlers = {}): UseAir
 
     const handleStatus = (payload: AircraftStatusPayload) => {
       setFeedStatus(payload);
+      setDiagnostics((prev) => ({
+        ...prev,
+        lastReceivedCount: payload.receivedCount || prev.lastReceivedCount,
+        lastChangedCoordinatesCount:
+          payload.changedCoordinatesCount || prev.lastChangedCoordinatesCount,
+        staleAircraftCount: payload.staleAircraftCount,
+        pollIntervalMs: payload.pollIntervalMs,
+      }));
     };
 
     const handleSnapshot = (payload: AircraftSnapshotPayload) => {
@@ -87,7 +105,16 @@ export function useAircraftStream(handlers: AircraftStreamHandlers = {}): UseAir
         nextMap.set(aircraft.icao24.toLowerCase(), aircraft);
       }
       mapRef.current = nextMap;
-      handlersRef.current.onSnapshot?.(Array.from(nextMap.values()));
+      setDiagnostics((prev) => ({
+        ...prev,
+        lastFrontendUpdateMs: Date.now(),
+        lastReceivedCount: payload.aircraft.length,
+        pollIntervalMs: payload.pollIntervalMs ?? prev.pollIntervalMs,
+      }));
+      handlersRef.current.onSnapshot?.(
+        Array.from(nextMap.values()),
+        payload.pollIntervalMs ?? 90_000,
+      );
       publishList();
     };
 
@@ -99,6 +126,13 @@ export function useAircraftStream(handlers: AircraftStreamHandlers = {}): UseAir
       for (const aircraft of payload.updated) {
         map.set(aircraft.icao24.toLowerCase(), aircraft);
       }
+      setDiagnostics((prev) => ({
+        ...prev,
+        lastFrontendUpdateMs: Date.now(),
+        lastReceivedCount: payload.receivedCount,
+        lastChangedCoordinatesCount: payload.changedCoordinatesCount,
+        staleAircraftCount: payload.staleAircraftCount,
+      }));
       handlersRef.current.onUpdate?.(payload.updated, payload.removedIcao24s);
       publishList();
     };
@@ -128,6 +162,7 @@ export function useAircraftStream(handlers: AircraftStreamHandlers = {}): UseAir
   return {
     connectionState,
     feedStatus,
+    diagnostics,
     aircraftList,
     aircraftCount: aircraftList.length,
     selectedIcao24,

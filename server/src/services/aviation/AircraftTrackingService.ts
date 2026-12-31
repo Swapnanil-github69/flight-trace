@@ -3,6 +3,7 @@ import type {
   AircraftStatusPayload,
   AircraftUpdatePayload,
   DataFeedStatus,
+  FlightTrailPoint,
 } from '@flight-trace/shared';
 import { logger } from '../../utils/logger.js';
 import { AircraftCache } from './AircraftCache.js';
@@ -11,6 +12,7 @@ import {
   type AviationDataProvider,
   type GeographicBounds,
 } from './AviationDataProvider.js';
+import { FlightTrailStore } from './FlightTrailStore.js';
 
 export interface AircraftTrackingOptions {
   pollIntervalMs: number;
@@ -26,12 +28,14 @@ const MAX_FAILURE_BACKOFF_MS = 10 * 60_000;
  * Centralized polling service sharing a single upstream aviation data stream
  * across all Socket.IO and REST clients.
  *
- * Never fabricates data: on upstream failures or rate limits, it preserves the
- * last cached snapshot only if available and explicitly marks it stale.
+ * Also records real observed chronological coordinates in `FlightTrailStore`
+ * and exposes honest movement diagnostics (`receivedCount`,
+ * `changedCoordinatesCount`, `staleAircraftCount`).
  */
 export class AircraftTrackingService {
   private readonly provider: AviationDataProvider;
   private readonly cache: AircraftCache;
+  private readonly trailStore = new FlightTrailStore();
   private readonly options: AircraftTrackingOptions;
 
   private timer: NodeJS.Timeout | null = null;
@@ -44,6 +48,9 @@ export class AircraftTrackingService {
   private lastAttemptMs: number | null = null;
   private rateLimitRemaining: number | null = null;
   private retryAfterSeconds: number | null = null;
+  private receivedCount = 0;
+  private changedCoordinatesCount = 0;
+  private staleAircraftCount = 0;
   private isStale = false;
 
   constructor(provider: AviationDataProvider, options: AircraftTrackingOptions) {
@@ -94,8 +101,13 @@ export class AircraftTrackingService {
       timestampMs: this.cache.getLastUpdatedMs() ?? Date.now(),
       provider: this.provider.name,
       isStale: this.isStale,
+      pollIntervalMs: this.options.pollIntervalMs,
       aircraft: this.cache.getAll(),
     };
+  }
+
+  public getTrail(icao24: string): FlightTrailPoint[] {
+    return this.trailStore.getTrail(icao24);
   }
 
   public getAircraftByIcao24(icao24: string) {
@@ -114,6 +126,9 @@ export class AircraftTrackingService {
       rateLimitRemaining: this.rateLimitRemaining,
       retryAfterSeconds: this.retryAfterSeconds,
       pollIntervalMs: this.options.pollIntervalMs,
+      receivedCount: this.receivedCount,
+      changedCoordinatesCount: this.changedCoordinatesCount,
+      staleAircraftCount: this.staleAircraftCount,
       message: this.statusMessage,
     };
   }
@@ -160,6 +175,11 @@ export class AircraftTrackingService {
       this.retryAfterSeconds = result.retryAfterSeconds;
 
       const diff = this.cache.applySnapshot(result.aircraft, result.fetchedAtMs);
+      this.trailStore.recordBatch(this.cache.getAll(), this.cache.getActiveIds());
+
+      this.receivedCount = result.aircraft.length;
+      this.changedCoordinatesCount = diff.changedCoordinatesCount;
+      this.staleAircraftCount = diff.staleAircraftCount;
 
       logger.info('Aviation snapshot fetched', {
         provider: this.provider.name,
@@ -168,6 +188,8 @@ export class AircraftTrackingService {
         skippedInvalid: result.skippedInvalidCount,
         tracked: diff.totalCount,
         updated: diff.updated.length,
+        changedCoords: diff.changedCoordinatesCount,
+        staleCount: diff.staleAircraftCount,
         removed: diff.removedIcao24s.length,
         rateLimitRemaining: result.rateLimitRemaining,
       });
@@ -179,6 +201,9 @@ export class AircraftTrackingService {
           updated: diff.updated,
           removedIcao24s: diff.removedIcao24s,
           totalCount: diff.totalCount,
+          receivedCount: this.receivedCount,
+          changedCoordinatesCount: this.changedCoordinatesCount,
+          staleAircraftCount: this.staleAircraftCount,
         });
       }
 
@@ -194,6 +219,8 @@ export class AircraftTrackingService {
       this.consecutiveFailures += 1;
       const nowMs = Date.now();
       const pruned = this.cache.pruneStale(nowMs);
+      this.staleAircraftCount = this.cache.countStale(nowMs);
+
       if (pruned.length > 0) {
         this.options.onUpdate?.({
           timestampMs: nowMs,
@@ -201,6 +228,9 @@ export class AircraftTrackingService {
           updated: [],
           removedIcao24s: pruned,
           totalCount: this.cache.size(),
+          receivedCount: this.receivedCount,
+          changedCoordinatesCount: 0,
+          staleAircraftCount: this.staleAircraftCount,
         });
       }
 

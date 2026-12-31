@@ -3,8 +3,12 @@ import type { AircraftState } from '@flight-trace/shared';
 export interface CacheDiffResult {
   updated: AircraftState[];
   removedIcao24s: string[];
+  changedCoordinatesCount: number;
+  staleAircraftCount: number;
   totalCount: number;
 }
+
+const STALE_TELEMETRY_MS = 120_000;
 
 function hasMeaningfulChange(prev: AircraftState, next: AircraftState): boolean {
   return (
@@ -24,11 +28,9 @@ function hasMeaningfulChange(prev: AircraftState, next: AircraftState): boolean 
 }
 
 /**
- * Thread-safe (single-process event loop) in-memory cache of the latest
- * normalized aircraft states keyed strictly by lowercase ICAO24.
- *
- * Computes compact delta updates and purges stale aircraft cleanly so
- * Socket.IO clients never receive duplicate entities or stale ghosts.
+ * In-memory cache of the latest normalized aircraft states keyed strictly by
+ * lowercase ICAO24. Tracks exact coordinate changes and stale aircraft counts
+ * for real-time pipeline diagnostics.
  */
 export class AircraftCache {
   private readonly entries = new Map<string, AircraftState>();
@@ -40,7 +42,6 @@ export class AircraftCache {
   }
 
   public applySnapshot(incoming: AircraftState[], fetchedAtMs: number): CacheDiffResult {
-    // Deduplicate incoming records by icao24, preferring the freshest contact timestamp.
     const deduped = new Map<string, AircraftState>();
     for (const aircraft of incoming) {
       const existing = deduped.get(aircraft.icao24);
@@ -51,9 +52,9 @@ export class AircraftCache {
 
     const updated: AircraftState[] = [];
     const removedIcao24s: string[] = [];
+    let changedCoordinatesCount = 0;
 
     for (const [icao24, next] of deduped) {
-      // Skip records that are already past the stale cutoff relative to poll time.
       if (fetchedAtMs - next.lastContactMs > this.staleAfterMs) {
         if (this.entries.delete(icao24)) {
           removedIcao24s.push(icao24);
@@ -62,13 +63,22 @@ export class AircraftCache {
       }
 
       const prev = this.entries.get(icao24);
-      if (!prev || hasMeaningfulChange(prev, next)) {
+      if (!prev) {
+        this.entries.set(icao24, next);
+        updated.push(next);
+        continue;
+      }
+
+      if (prev.latitude !== next.latitude || prev.longitude !== next.longitude) {
+        changedCoordinatesCount += 1;
+      }
+
+      if (hasMeaningfulChange(prev, next)) {
         this.entries.set(icao24, next);
         updated.push(next);
       }
     }
 
-    // Remove aircraft absent from the latest provider snapshot OR past stale cutoff.
     for (const [icao24, current] of this.entries) {
       const missingFromFeed = !deduped.has(icao24);
       const expired = fetchedAtMs - current.lastContactMs > this.staleAfterMs;
@@ -78,11 +88,20 @@ export class AircraftCache {
       }
     }
 
+    let staleAircraftCount = 0;
+    for (const ac of this.entries.values()) {
+      if (fetchedAtMs - ac.lastContactMs > STALE_TELEMETRY_MS) {
+        staleAircraftCount += 1;
+      }
+    }
+
     this.lastUpdatedMs = fetchedAtMs;
 
     return {
       updated,
       removedIcao24s,
+      changedCoordinatesCount,
+      staleAircraftCount,
       totalCount: this.entries.size,
     };
   }
@@ -98,8 +117,22 @@ export class AircraftCache {
     return removed;
   }
 
+  public countStale(nowMs: number): number {
+    let count = 0;
+    for (const ac of this.entries.values()) {
+      if (nowMs - ac.lastContactMs > STALE_TELEMETRY_MS) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
   public getAll(): AircraftState[] {
     return Array.from(this.entries.values());
+  }
+
+  public getActiveIds(): Set<string> {
+    return new Set(this.entries.keys());
   }
 
   public getByIcao24(icao24: string): AircraftState | undefined {
