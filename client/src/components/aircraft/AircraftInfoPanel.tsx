@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -28,7 +28,7 @@ interface AircraftInfoPanelProps {
   onClose: () => void;
 }
 
-export function AircraftInfoPanel({
+export const AircraftInfoPanel = memo(function AircraftInfoPanel({
   aircraft,
   isStale,
   onCenter,
@@ -211,4 +211,4 @@ export function AircraftInfoPanel({
       </button>
     </aside>
   );
-}
+});

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { CameraTelemetry, ImageryLayerId, TerrainMode } from '@flight-trace/shared';
 import { getImageryLayerDefinition } from '@/globe/imageryProviders';
 import {
@@ -15,7 +16,12 @@ interface TelemetryBarProps {
   pendingTiles: number;
 }
 
-export function TelemetryBar({ camera, activeLayer, terrainMode, pendingTiles }: TelemetryBarProps) {
+export const TelemetryBar = memo(function TelemetryBar({
+  camera,
+  activeLayer,
+  terrainMode,
+  pendingTiles,
+}: TelemetryBarProps) {
   const layer = getImageryLayerDefinition(activeLayer);
 
   return (
@@ -71,4 +77,4 @@ export function TelemetryBar({ camera, activeLayer, terrainMode, pendingTiles }:
       </div>
     </footer>
   );
-}
+});

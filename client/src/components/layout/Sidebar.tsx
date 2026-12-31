@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Layers,
@@ -41,7 +41,7 @@ interface SidebarProps {
 
 const MAX_SEARCH_RESULTS = 20;
 
-export function Sidebar({
+export const Sidebar = memo(function Sidebar({
   open,
   activeLayer,
   terrainMode,
@@ -322,21 +322,21 @@ export function Sidebar({
             {IMAGERY_LAYERS.map((layer) => {
               const isActive = layer.id === activeLayer;
               return (
-                <button
-                  key={layer.id}
-                  type="button"
-                  onClick={() => onSelectLayer(layer.id)}
-                  className={`rounded-lg border px-2.5 py-2 text-left transition ${
-                    isActive
-                      ? 'border-sky-400/60 bg-blue-500/20 text-sky-100 shadow-[0_0_12px_rgba(37,99,235,0.22)]'
-                      : 'border-white/10 bg-white/[0.02] text-slate-300 hover:border-blue-400/25 hover:bg-blue-500/[0.07]'
-                  }`}
-                >
-                  <div className="text-xs font-medium">{layer.label}</div>
-                  <div className="mt-0.5 truncate text-[10px] text-slate-400">
-                    {layer.description}
-                  </div>
-                </button>
+                  <button
+                    key={layer.id}
+                    type="button"
+                    onClick={() => onSelectLayer(layer.id)}
+                    className={`rounded-lg border px-2.5 py-2 text-left transition ${
+                      isActive
+                        ? 'border-sky-400/60 bg-blue-500/20 text-sky-100 shadow-[0_0_12px_rgba(37,99,235,0.22)]'
+                        : 'border-white/10 bg-white/[0.02] text-slate-300 hover:border-blue-400/25 hover:bg-blue-500/[0.07]'
+                    } ${layer.requiresIonToken && !ionTokenConfigured ? 'opacity-65' : ''}`}
+                  >
+                    <div className="text-xs font-medium">{layer.label}</div>
+                    <div className="mt-0.5 truncate text-[10px] text-slate-400">
+                      {layer.description}
+                    </div>
+                  </button>
               );
             })}
           </div>
@@ -383,8 +383,9 @@ export function Sidebar({
 
           {!ionTokenConfigured && !terrainWarning && (
             <p className="text-[10px] leading-relaxed text-slate-500">
-              Set <code className="text-slate-300">VITE_CESIUM_ION_TOKEN</code> in{' '}
-              <code className="text-slate-300">client/.env</code> to enable Cesium World Terrain.
+              Set <code className="text-slate-300">VITE_CESIUM_ION_TOKEN</code> in the root{' '}
+              <code className="text-slate-300">.env</code> file to enable Cesium World Imagery and
+              Terrain.
             </p>
           )}
 
@@ -398,4 +399,4 @@ export function Sidebar({
       </aside>
     </>
   );
-}
+});

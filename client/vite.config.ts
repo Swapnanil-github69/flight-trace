@@ -15,6 +15,10 @@ const cesiumSource = normalizePath(
 const cesiumBaseUrl = 'cesiumStatic';
 
 export default defineConfig({
+  // Read VITE_* variables from the monorepo root .env so server and client share one file.
+  // Explicit envPrefix guarantees non-VITE_ secrets (e.g. OPENSKY_*, DATABASE_URL) are never bundled.
+  envDir: path.resolve(currentDir, '..'),
+  envPrefix: 'VITE_',
   plugins: [
     react(),
     tailwindcss(),

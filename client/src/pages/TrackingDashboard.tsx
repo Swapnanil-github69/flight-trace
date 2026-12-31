@@ -31,6 +31,7 @@ export function TrackingDashboard() {
   const [camera, setCamera] = useState<CameraTelemetry | null>(null);
   const [activeLayer, setActiveLayer] = useState<ImageryLayerId>('satellite');
   const [terrainMode, setTerrainMode] = useState<TerrainMode>('ellipsoid');
+  const [isTilting, setIsTilting] = useState(false);
   const [layerWarning, setLayerWarning] = useState<string | null>(null);
   const [terrainWarning, setTerrainWarning] = useState<string | null>(null);
   const [pendingTiles, setPendingTiles] = useState(0);
@@ -105,6 +106,10 @@ export function TrackingDashboard() {
     setTerrainWarning(warning);
   }, []);
 
+  const handleTiltingChange = useCallback((tilting: boolean) => {
+    setIsTilting(tilting);
+  }, []);
+
   const handleSelectLayer = useCallback((layerId: ImageryLayerId) => {
     setLayerWarning(null);
     void controllerRef.current?.setImageryLayer(layerId);
@@ -141,7 +146,16 @@ export function TrackingDashboard() {
     }
   }, []);
 
-  // Keyboard shortcuts for quick navigation (+, -, T, N, R).
+  const handleToggleSidebar = useCallback(() => {
+    setSidebarOpen((open) => !open);
+  }, []);
+
+  const handleZoomIn = useCallback(() => controllerRef.current?.zoomIn(), []);
+  const handleZoomOut = useCallback(() => controllerRef.current?.zoomOut(), []);
+  const handleToggleTilt = useCallback(() => controllerRef.current?.toggleTilt(), []);
+  const handleCloseAircraft = useCallback(() => selectAircraft(null), [selectAircraft]);
+
+  // Keyboard shortcuts for quick navigation (M, +, -, T, N, R, Esc).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -188,13 +202,14 @@ export function TrackingDashboard() {
       data-sidebar-open={sidebarOpen ? 'true' : 'false'}
       className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#04070e]"
     >
-      {/* Full-viewport 3D CesiumJS Globe */}
+      {/* Full-viewport single CesiumJS Scene (2D Map & 3D Globe) */}
       <div className="absolute inset-0">
         <GlobeViewer
           onControllerReady={handleControllerReady}
           onCameraChange={setCamera}
           onLayerChange={handleLayerChange}
           onTerrainChange={handleTerrainChange}
+          onTiltingChange={handleTiltingChange}
           onTileLoadProgress={setPendingTiles}
         />
       </div>
@@ -203,7 +218,7 @@ export function TrackingDashboard() {
       <div className="pointer-events-none relative z-10 flex h-full w-full flex-col">
         <TopBar
           sidebarOpen={sidebarOpen}
-          onToggleSidebar={() => setSidebarOpen((open) => !open)}
+          onToggleSidebar={handleToggleSidebar}
           health={health}
           connectionState={connectionState}
           feedStatus={feedStatus}
@@ -235,19 +250,17 @@ export function TrackingDashboard() {
                 aircraft={selectedAircraft}
                 isStale={Boolean(feedStatus?.isStale)}
                 onCenter={handleCenterOnAircraft}
-                onClose={() => selectAircraft(null)}
+                onClose={handleCloseAircraft}
               />
             )}
 
             <div className="pointer-events-auto absolute right-3 bottom-3 sm:right-4 sm:bottom-4">
               <NavigationControls
-                onZoomIn={() => controllerRef.current?.zoomIn()}
-                onZoomOut={() => controllerRef.current?.zoomOut()}
-                onToggleTilt={() => controllerRef.current?.toggleTilt()}
-                onResetNorth={() => controllerRef.current?.resetNorth()}
-                onResetView={() => controllerRef.current?.resetView()}
+                isTilting={isTilting}
+                onZoomIn={handleZoomIn}
+                onZoomOut={handleZoomOut}
+                onToggleTilt={handleToggleTilt}
                 pitchDegrees={camera?.pitchDegrees ?? -90}
-                headingDegrees={camera?.headingDegrees ?? 0}
                 disabled={!globeReady}
               />
             </div>

@@ -1,4 +1,4 @@
-export type ImageryLayerId = 'satellite' | 'dark' | 'street' | 'offline';
+export type ImageryLayerId = 'ion-world' | 'satellite' | 'dark' | 'street' | 'offline';
 
 export type TerrainMode = 'ellipsoid' | 'world';
 

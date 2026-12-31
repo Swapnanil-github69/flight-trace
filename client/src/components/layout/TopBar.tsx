@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { PanelLeftClose, PanelLeftOpen, Plane, Radio, Server } from 'lucide-react';
 import type { AircraftStatusPayload } from '@flight-trace/shared';
 import type { SocketConnectionState } from '@/hooks/useAircraftStream';
@@ -12,7 +13,7 @@ interface TopBarProps {
   aircraftCount: number;
 }
 
-export function TopBar({
+export const TopBar = memo(function TopBar({
   sidebarOpen,
   onToggleSidebar,
   health,
@@ -152,4 +153,4 @@ export function TopBar({
       </div>
     </header>
   );
-}
+});

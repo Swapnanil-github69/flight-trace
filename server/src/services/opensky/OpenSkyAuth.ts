@@ -9,6 +9,7 @@ const TOKEN_REFRESH_BUFFER_MS = 60_000;
 interface TokenCache {
   accessToken: string;
   expiresAtMs: number;
+  refreshBufferMs: number;
 }
 
 interface OAuthTokenResponse {
@@ -37,7 +38,7 @@ export class OpenSkyAuth {
   }
 
   public async getAccessToken(): Promise<string> {
-    if (this.cached && Date.now() < this.cached.expiresAtMs - TOKEN_REFRESH_BUFFER_MS) {
+    if (this.cached && Date.now() < this.cached.expiresAtMs - this.cached.refreshBufferMs) {
       return this.cached.accessToken;
     }
 
@@ -92,13 +93,17 @@ export class OpenSkyAuth {
       }
 
       const expiresInSeconds =
-        typeof payload.expires_in === 'number' && Number.isFinite(payload.expires_in)
+        typeof payload.expires_in === 'number' &&
+        Number.isFinite(payload.expires_in) &&
+        payload.expires_in > 0
           ? payload.expires_in
           : 1800;
 
       this.cached = {
         accessToken: payload.access_token,
         expiresAtMs: Date.now() + expiresInSeconds * 1000,
+        // Refresh 60s before expiry (or halfway through TTL for short-lived tokens).
+        refreshBufferMs: Math.min(TOKEN_REFRESH_BUFFER_MS, Math.floor(expiresInSeconds * 500)),
       };
 
       logger.debug('OpenSky OAuth2 access token acquired', { expiresInSeconds });

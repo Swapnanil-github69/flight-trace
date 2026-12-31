@@ -70,6 +70,13 @@ export class OpenSkyProvider implements AviationDataProvider {
       );
     }
 
+    return this.executeFetch(bounds, false);
+  }
+
+  private async executeFetch(
+    bounds: GeographicBounds | undefined,
+    isAuthRetry: boolean,
+  ): Promise<AviationFetchResult> {
     const url = new URL(OPENSKY_STATES_URL);
     if (bounds) {
       url.searchParams.set('lamin', String(bounds.minLat));
@@ -105,10 +112,14 @@ export class OpenSkyProvider implements AviationDataProvider {
       );
 
       if (response.status === 401 && this.auth) {
-        // Invalidate cached token so the next poll refreshes cleanly.
         this.auth.invalidate();
+        if (!isAuthRetry) {
+          // Clear timeout before retrying once with a freshly issued Bearer token.
+          clearTimeout(timeout);
+          return await this.executeFetch(bounds, true);
+        }
         throw new AviationProviderError(
-          'OpenSky authentication rejected (HTTP 401). Token invalidated for refresh.',
+          'OpenSky authentication rejected (HTTP 401) after token refresh. Verify OPENSKY_CLIENT_ID and OPENSKY_CLIENT_SECRET.',
           {
             statusCode: 401,
             rateLimitRemaining,

@@ -4,12 +4,13 @@ import {
   Cartesian3,
   Color,
   Ellipsoid,
+  HorizontalOrigin,
   Math as CesiumMath,
   NearFarScalar,
+  SceneMode,
   ScreenSpaceEventHandler,
   ScreenSpaceEventType,
   VerticalOrigin,
-  HorizontalOrigin,
   type Billboard,
   type Event,
   type Viewer,
@@ -39,6 +40,7 @@ interface AnimatedAircraft {
 
 const INTERPOLATION_DURATION_MS = 10_000;
 const SNAP_DISTANCE_DEG = 2.0;
+const HOVER_PICK_THROTTLE_MS = 80;
 
 const COLOR_AIRBORNE = Color.fromCssColorString('#38bdf8');
 const COLOR_GROUND = Color.fromCssColorString('#94a3b8');
@@ -134,7 +136,7 @@ function createSelectionRingIcon(): string {
 }
 
 function shortestAngleDelta(fromDeg: number, toDeg: number): number {
-  let delta = ((toDeg - fromDeg) % 360 + 540) % 360 - 180;
+  let delta = (((toDeg - fromDeg) % 360) + 540) % 360 - 180;
   if (delta < -180) delta += 360;
   return delta;
 }
@@ -162,8 +164,9 @@ function resolveDisplayAltitude(aircraft: AircraftState): number {
 /**
  * High-performance CesiumJS aircraft marker layer using a single GPU-instanced
  * `BillboardCollection`. Keyed strictly by lowercase ICAO24 to guarantee zero
- * duplicate markers. Smoothly interpolates positions and headings between polls
- * and handles aircraft picking without React re-render overhead.
+ * duplicate markers. Reuses the exact same billboard instances across 2D map
+ * and 3D globe morph transitions, updating `alignedAxis` in place so headings
+ * stay geographically accurate in both modes.
  */
 export class AircraftLayer {
   private readonly viewer: Viewer;
@@ -178,7 +181,17 @@ export class AircraftLayer {
   private readonly scratchPosition = new Cartesian3();
   private readonly onSelectAircraft: (icao24: string | null) => void;
   private selectedIcao24: string | null = null;
+  private lastHoverPickMs = 0;
+  private isPointerDown = false;
   private destroyed = false;
+
+  private readonly handlePointerDown = (): void => {
+    this.isPointerDown = true;
+  };
+
+  private readonly handlePointerUp = (): void => {
+    this.isPointerDown = false;
+  };
 
   constructor(viewer: Viewer, onSelectAircraft: (icao24: string | null) => void) {
     this.viewer = viewer;
@@ -209,8 +222,13 @@ export class AircraftLayer {
 
     this.removePreRender = viewer.scene.preRender.addEventListener(this.handlePreRender);
 
-    this.pickHandler = new ScreenSpaceEventHandler(viewer.scene.canvas);
+    const canvas = viewer.scene.canvas;
+    canvas.addEventListener('pointerdown', this.handlePointerDown, { passive: true });
+    window.addEventListener('pointerup', this.handlePointerUp, { passive: true });
+
+    this.pickHandler = new ScreenSpaceEventHandler(canvas);
     this.pickHandler.setInputAction((movement: { position: Cartesian2 }) => {
+      if (viewer.scene.mode === SceneMode.MORPHING) return;
       const picked = viewer.scene.pick(movement.position);
       if (picked && typeof picked.id === 'string' && this.entries.has(picked.id)) {
         this.onSelectAircraft(picked.id);
@@ -219,13 +237,27 @@ export class AircraftLayer {
       }
     }, ScreenSpaceEventType.LEFT_CLICK);
 
+    // Throttled hover hit-testing; skipped while dragging or morphing to avoid stalls.
     this.pickHandler.setInputAction((movement: { endPosition: Cartesian2 }) => {
+      if (this.isPointerDown || viewer.scene.mode === SceneMode.MORPHING) {
+        return;
+      }
+      const now = performance.now();
+      if (now - this.lastHoverPickMs < HOVER_PICK_THROTTLE_MS) {
+        return;
+      }
+      this.lastHoverPickMs = now;
+
       const picked = viewer.scene.pick(movement.endPosition);
       const isAircraft = Boolean(
         picked && typeof picked.id === 'string' && this.entries.has(picked.id),
       );
-      viewer.scene.canvas.style.cursor = isAircraft ? 'pointer' : '';
+      canvas.style.cursor = isAircraft ? 'pointer' : '';
     }, ScreenSpaceEventType.MOUSE_MOVE);
+  }
+
+  private getAlignedAxis(hasHeading: boolean): Cartesian3 {
+    return hasHeading ? Cartesian3.UNIT_Z : Cartesian3.ZERO;
   }
 
   public applySnapshot(aircraftList: AircraftState[]): void {
@@ -249,6 +281,7 @@ export class AircraftLayer {
     }
 
     this.syncSelectionVisual();
+    this.viewer.scene.requestRender();
   }
 
   public applyUpdate(updated: AircraftState[], removedIcao24s: string[]): void {
@@ -272,6 +305,7 @@ export class AircraftLayer {
     }
 
     this.syncSelectionVisual();
+    this.viewer.scene.requestRender();
   }
 
   public setSelectedIcao24(icao24: string | null): void {
@@ -290,6 +324,7 @@ export class AircraftLayer {
 
     this.selectedIcao24 = normalized;
     this.syncSelectionVisual();
+    this.viewer.scene.requestRender();
   }
 
   private upsertAircraft(
@@ -304,6 +339,7 @@ export class AircraftLayer {
     const hasHeading = aircraft.headingDegrees !== null;
     const heading = aircraft.headingDegrees ?? 0;
     const isSelected = id === this.selectedIcao24;
+    const is2D = this.viewer.scene.mode === SceneMode.SCENE2D;
 
     const existing = this.entries.get(id);
     if (!existing) {
@@ -315,12 +351,12 @@ export class AircraftLayer {
         color: isSelected ? COLOR_SELECTED : aircraft.onGround ? COLOR_GROUND : COLOR_AIRBORNE,
         width: hasHeading ? (isSelected ? 32 : 26) : isSelected ? 18 : 14,
         height: hasHeading ? (isSelected ? 32 : 26) : isSelected ? 18 : 14,
-        alignedAxis: hasHeading ? Cartesian3.UNIT_Z : Cartesian3.ZERO,
+        alignedAxis: this.getAlignedAxis(hasHeading),
         rotation: hasHeading ? -CesiumMath.toRadians(heading) : 0,
         scaleByDistance: SCALE_BY_DISTANCE,
         horizontalOrigin: HorizontalOrigin.CENTER,
         verticalOrigin: VerticalOrigin.CENTER,
-        disableDepthTestDistance: 1_500_000,
+        disableDepthTestDistance: is2D ? Number.POSITIVE_INFINITY : 1_500_000,
       });
 
       this.entries.set(id, {
@@ -350,7 +386,7 @@ export class AircraftLayer {
     if (existing.hasHeading !== hasHeading) {
       existing.hasHeading = hasHeading;
       existing.billboard.image = hasHeading ? this.aircraftIcon : this.unknownHeadingIcon;
-      existing.billboard.alignedAxis = hasHeading ? Cartesian3.UNIT_Z : Cartesian3.ZERO;
+      existing.billboard.alignedAxis = this.getAlignedAxis(hasHeading);
     }
     existing.onGround = aircraft.onGround;
     existing.billboard.color = isSelected
@@ -401,6 +437,7 @@ export class AircraftLayer {
   private readonly handlePreRender = (): void => {
     if (this.destroyed) return;
     const nowMs = performance.now();
+    let anyAnimating = false;
 
     for (const entry of this.entries.values()) {
       if (!entry.animating) continue;
@@ -434,6 +471,8 @@ export class AircraftLayer {
 
       if (rawT >= 1) {
         entry.animating = false;
+      } else {
+        anyAnimating = true;
       }
     }
 
@@ -445,6 +484,11 @@ export class AircraftLayer {
       } else {
         this.selectionRing.show = false;
       }
+    }
+
+    // With requestRenderMode enabled, keep scheduling frames only while aircraft glide.
+    if (anyAnimating) {
+      this.viewer.scene.requestRender();
     }
   };
 
@@ -472,7 +516,10 @@ export class AircraftLayer {
     this.destroyed = true;
     this.removePreRender();
     this.pickHandler.destroy();
-    this.viewer.scene.canvas.style.cursor = '';
+    const canvas = this.viewer.scene.canvas;
+    canvas.removeEventListener('pointerdown', this.handlePointerDown);
+    window.removeEventListener('pointerup', this.handlePointerUp);
+    canvas.style.cursor = '';
     this.viewer.scene.primitives.remove(this.collection);
     this.viewer.scene.primitives.remove(this.selectionCollection);
     this.entries.clear();

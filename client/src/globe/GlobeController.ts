@@ -1,16 +1,24 @@
 import {
+  BoundingSphere,
   CameraEventType,
+  Cartesian2,
   Cartesian3,
   Cartographic,
   Color,
   EasingFunction,
+  Ellipsoid,
   EllipsoidTerrainProvider,
+  HeadingPitchRange,
   Ion,
+  KeyboardEventModifier,
   Math as CesiumMath,
+  Matrix4,
+  SceneMode,
   Terrain,
   Viewer,
   type Event,
   type ImageryLayer,
+  type ImageryProvider,
 } from 'cesium';
 import type { CameraTelemetry, ImageryLayerId, TerrainMode } from '@flight-trace/shared';
 import type { CameraPreset } from '@/types/globe';
@@ -21,18 +29,44 @@ export interface GlobeControllerCallbacks {
   onCameraChange?: (telemetry: CameraTelemetry) => void;
   onLayerChange?: (layerId: ImageryLayerId, fallbackUsed: boolean, warning: string | null) => void;
   onTerrainChange?: (mode: TerrainMode, warning: string | null) => void;
+  onTiltingChange?: (isTilting: boolean) => void;
   onTileLoadProgress?: (remaining: number) => void;
   onRenderError?: (message: string) => void;
 }
 
-const TELEMETRY_THROTTLE_MS = 80;
+interface TerrainFocusAnchor {
+  targetCartesian: Cartesian3;
+  cartographic: Cartographic;
+  rangeMeters: number;
+}
+
+const TELEMETRY_THROTTLE_MS = 100;
+// Use -89.5° instead of exact -90° to avoid Cesium's flyToBoundingSphere gimbal singularity.
+const TILT_TOP_DOWN_DEG = -89.5;
+const TILT_OBLIQUE_DEG = -35;
+const MIN_VIEW_RANGE_METERS = 250;
+const MAX_VIEW_RANGE_METERS = 42_000_000;
+const TILT_MIN_PITCH_RAD = CesiumMath.toRadians(-12);
+
+function describeIonError(error: unknown, resourceLabel: string): string {
+  const statusCode =
+    typeof error === 'object' && error !== null && 'statusCode' in error
+      ? (error as { statusCode?: unknown }).statusCode
+      : undefined;
+
+  if (statusCode === 401 || statusCode === 403) {
+    return `Cesium ion rejected VITE_CESIUM_ION_TOKEN (HTTP ${statusCode}) when loading ${resourceLabel}. Check that the token is valid, unexpired, and has assets:read scope.`;
+  }
+  return `Could not load ${resourceLabel} from Cesium ion. Check your network connection or VITE_CESIUM_ION_TOKEN.`;
+}
 
 /**
- * Imperative CesiumJS wrapper keeping all 3D globe, camera, imagery, and
- * terrain logic decoupled from React components.
+ * Imperative CesiumJS wrapper keeping all 3D globe, terrain-aware tilt, camera,
+ * imagery caching, and terrain logic decoupled from React components.
  *
- * Phase 3–5 aircraft collections and camera-follow controllers will attach
- * directly to the underlying `Viewer` instance managed here.
+ * Stays continuously in `SceneMode.SCENE3D` (like Google Earth) so switching
+ * between Overhead (2D) and Oblique Relief (3D) pivots smoothly around the real
+ * terrain surface under the center of the screen without jarring morph stalls.
  */
 export class GlobeController {
   private readonly viewer: Viewer;
@@ -43,12 +77,23 @@ export class GlobeController {
   private removeTerrainErrorListener: Event.RemoveCallback | null = null;
   private removeTerrainReadyListener: Event.RemoveCallback | null = null;
   private removeImageryErrorListener: Event.RemoveCallback | null = null;
+
   private readonly hasIonToken: boolean;
-  private activeLayer: ImageryLayer | null = null;
+  /** Cached imagery layers keyed by ID so switching avoids re-initializing providers. */
+  private readonly cachedImageryLayers = new Map<ImageryLayerId, ImageryLayer>();
+  private readonly cachedProviders = new Map<ImageryLayerId, ImageryProvider>();
   private currentLayerId: ImageryLayerId = 'satellite';
   private currentTerrainMode: TerrainMode = 'ellipsoid';
+  private lastObliquePitchDeg = TILT_OBLIQUE_DEG;
+  private previousTopDownRange: number | null = null;
+  private isTiltedState = false;
   private lastTelemetryEmitMs = 0;
   private destroyed = false;
+
+  // Reusable scratch objects to avoid GC churn during telemetry/tilt updates.
+  private readonly scratchCenter2D = new Cartesian2();
+  private readonly scratchCartographic = new Cartographic();
+  private readonly scratchSphere = new BoundingSphere();
 
   constructor(container: HTMLElement, callbacks: GlobeControllerCallbacks = {}) {
     this.callbacks = callbacks;
@@ -59,8 +104,8 @@ export class GlobeController {
       Ion.defaultAccessToken = ionToken;
     }
 
-    // Create viewer with Cesium's built-in HUD chrome disabled so Flight Trace
-    // owns the dark aviation interface while preserving proper attribution.
+    // Create a single 3D Viewer with on-demand rendering to keep idle GPU/CPU near zero
+    // while still animating camera flights and live aircraft interpolation smoothly.
     this.viewer = new Viewer(container, {
       animation: false,
       baseLayerPicker: false,
@@ -74,8 +119,10 @@ export class GlobeController {
       timeline: false,
       navigationHelpButton: false,
       navigationInstructionsInitiallyVisible: false,
+      sceneMode: SceneMode.SCENE3D,
       shouldAnimate: true,
-      requestRenderMode: false,
+      requestRenderMode: true,
+      maximumRenderTimeChange: Number.POSITIVE_INFINITY,
       terrainProvider: new EllipsoidTerrainProvider(),
       msaaSamples: 4,
     });
@@ -111,8 +158,10 @@ export class GlobeController {
 
     this.emitCameraTelemetry(true);
 
-    // Load default satellite layer with automatic offline fallback if blocked.
-    void this.setImageryLayer('satellite');
+    // Load Cesium World Imagery when a Cesium ion token is configured; otherwise fall back to Esri Satellite.
+    const initialLayer: ImageryLayerId = this.hasIonToken ? 'ion-world' : 'satellite';
+    this.currentLayerId = initialLayer;
+    void this.setImageryLayer(initialLayer);
 
     // Automatically upgrade to Cesium World Terrain if an ion token is provided.
     if (this.hasIonToken) {
@@ -129,8 +178,11 @@ export class GlobeController {
     scene.globe.enableLighting = false;
     scene.globe.depthTestAgainstTerrain = false;
     scene.globe.showGroundAtmosphere = true;
-    scene.globe.maximumScreenSpaceError = 1.5;
-    scene.globe.tileCacheSize = 250;
+    // Crisper mountain & valley geometry when zoomed in and tilted.
+    scene.globe.maximumScreenSpaceError = 1.25;
+    scene.globe.tileCacheSize = 400;
+    scene.globe.preloadAncestors = true;
+    scene.globe.preloadSiblings = false;
 
     if (scene.skyAtmosphere) {
       scene.skyAtmosphere.show = true;
@@ -145,53 +197,177 @@ export class GlobeController {
 
     scene.highDynamicRange = false;
     scene.fog.enabled = true;
-    scene.fog.density = 0.00016;
+    scene.fog.density = 0.00018;
+    scene.fog.minimumBrightness = 0.05;
+
+    // Emit smooth camera telemetry updates during movement without spamming.
+    this.viewer.camera.percentageChanged = 0.02;
   }
 
   private configureCameraControls(): void {
     const controller = this.viewer.scene.screenSpaceCameraController;
     controller.enableRotate = true;
-    controller.enableZoom = true;
     controller.enableTilt = true;
     controller.enableLook = true;
     controller.enableTranslate = true;
+    controller.enableZoom = true;
     controller.enableCollisionDetection = true;
     controller.minimumZoomDistance = 120;
-    controller.maximumZoomDistance = 42_000_000;
+    controller.maximumZoomDistance = MAX_VIEW_RANGE_METERS;
 
-    // Silky momentum for rotation, panning, and wheel zooming.
+    // Smooth Google Earth-style momentum for panning, spinning, zooming & tilting.
     controller.inertiaSpin = 0.9;
     controller.inertiaTranslate = 0.9;
     controller.inertiaZoom = 0.85;
+    controller.maximumMovementRatio = 0.15;
 
-    // Intuitive Google Earth-style mouse/touch interaction:
-    // Left drag rotates/pans, wheel zooms, middle/right drag or pinch tilts.
+    // Support multiple ergonomic ways to tilt (great for both mice and laptop trackpads):
+    // - Middle drag
+    // - Right drag
+    // - Shift + Left drag (matches Google Earth)
+    // - Ctrl + Left drag
+    // - Two-finger pinch/rotate
     controller.tiltEventTypes = [
       CameraEventType.MIDDLE_DRAG,
-      CameraEventType.PINCH,
       CameraEventType.RIGHT_DRAG,
+      CameraEventType.PINCH,
+      { eventType: CameraEventType.LEFT_DRAG, modifier: KeyboardEventModifier.SHIFT },
+      { eventType: CameraEventType.LEFT_DRAG, modifier: KeyboardEventModifier.CTRL },
     ];
     controller.zoomEventTypes = [CameraEventType.WHEEL, CameraEventType.PINCH];
-
-    // Emit smooth camera telemetry updates during movement.
-    this.viewer.camera.percentageChanged = 0.015;
   }
 
   private readonly handleMoveEnd = (): void => {
     this.emitCameraTelemetry(true);
   };
 
+  /**
+   * Picks the actual terrain surface point under the viewport center (falling back
+   * to the WGS84 ellipsoid when zoomed high or over oceans). Pivoting tilt around
+   * this exact mountain/ground point prevents the view from sliding away or diving
+   * underground when inspecting terrain relief.
+   */
+  private pickTerrainFocusAnchor(): TerrainFocusAnchor {
+    const { camera, scene } = this.viewer;
+    const width = scene.canvas.clientWidth || scene.canvas.width;
+    const height = scene.canvas.clientHeight || scene.canvas.height;
+
+    this.scratchCenter2D.x = width / 2;
+    this.scratchCenter2D.y = height / 2;
+
+    const ray = camera.getPickRay(this.scratchCenter2D);
+    let targetCartesian = ray ? scene.globe.pick(ray, scene) : undefined;
+    if (!targetCartesian) {
+      targetCartesian = camera.pickEllipsoid(this.scratchCenter2D, Ellipsoid.WGS84);
+    }
+
+    if (targetCartesian) {
+      const cartographic = Cartographic.fromCartesian(
+        targetCartesian,
+        Ellipsoid.WGS84,
+        this.scratchCartographic,
+      );
+      const distance = Math.min(
+        MAX_VIEW_RANGE_METERS,
+        Math.max(MIN_VIEW_RANGE_METERS, Cartesian3.distance(camera.positionWC, targetCartesian)),
+      );
+      return {
+        targetCartesian,
+        cartographic: Cartographic.clone(cartographic),
+        rangeMeters: distance,
+      };
+    }
+
+    // Fallback when looking past the horizon (extreme oblique tilt).
+    const camPos = camera.positionCartographic;
+    const lat = Number.isFinite(camPos?.latitude) ? camPos.latitude : 0;
+    const lon = Number.isFinite(camPos?.longitude) ? camPos.longitude : 0;
+    const heightMeters = Number.isFinite(camPos?.height)
+      ? Math.max(MIN_VIEW_RANGE_METERS, camPos.height)
+      : 5_000_000;
+    const fallbackTarget = Cartesian3.fromRadians(lon, lat, 0);
+    return {
+      targetCartesian: fallbackTarget,
+      cartographic: new Cartographic(lon, lat, 0),
+      rangeMeters: Math.min(MAX_VIEW_RANGE_METERS, heightMeters),
+    };
+  }
+
+  /**
+   * Smoothly pivots the camera to a target pitch angle around the exact terrain
+   * surface at the center of the viewport.
+   */
+  public tiltTo(targetPitchDeg: number, durationSeconds = 0.65): void {
+    if (this.destroyed) return;
+    const { camera } = this.viewer;
+    const clampedPitchRad = Math.max(
+      CesiumMath.toRadians(-89.5),
+      Math.min(TILT_MIN_PITCH_RAD, CesiumMath.toRadians(targetPitchDeg)),
+    );
+
+    camera.cancelFlight();
+
+    const anchor = this.pickTerrainFocusAnchor();
+    const safeHeading = Number.isFinite(camera.heading) ? camera.heading : 0;
+    const returningTopDown = targetPitchDeg <= -75;
+    const targetRange =
+      returningTopDown && this.previousTopDownRange !== null
+        ? this.previousTopDownRange
+        : anchor.rangeMeters;
+
+    this.scratchSphere.center = anchor.targetCartesian;
+    this.scratchSphere.radius = 0;
+
+    this.callbacks.onTiltingChange?.(true);
+
+    camera.flyToBoundingSphere(this.scratchSphere, {
+      offset: new HeadingPitchRange(safeHeading, clampedPitchRad, targetRange),
+      duration: durationSeconds,
+      easingFunction: EasingFunction.QUADRATIC_IN_OUT,
+      complete: () => {
+        if (this.destroyed) return;
+        camera.lookAtTransform(Matrix4.IDENTITY);
+        this.isTiltedState = !returningTopDown;
+        if (returningTopDown) {
+          this.previousTopDownRange = null;
+        }
+        this.viewer.scene.requestRender();
+        this.emitCameraTelemetry(true);
+        this.callbacks.onTiltingChange?.(false);
+      },
+      cancel: () => {
+        if (this.destroyed) return;
+        camera.lookAtTransform(Matrix4.IDENTITY);
+        this.callbacks.onTiltingChange?.(false);
+      },
+    });
+    this.viewer.scene.requestRender();
+  }
+
   private emitCameraTelemetry(force: boolean): void {
     if (this.destroyed || !this.callbacks.onCameraChange) return;
+    if (this.viewer.scene.mode === SceneMode.MORPHING) return;
 
     const now = performance.now();
     if (!force && now - this.lastTelemetryEmitMs < TELEMETRY_THROTTLE_MS) {
       return;
     }
-    this.lastTelemetryEmitMs = now;
 
     const camera = this.viewer.camera;
-    const cartographic = Cartographic.fromCartesian(camera.positionWC);
+    const cartographic = camera.positionCartographic;
+    // Guard against undefined/NaN values during frame transitions so DeveloperError can never stop rendering.
+    if (
+      !cartographic ||
+      !Number.isFinite(cartographic.latitude) ||
+      !Number.isFinite(cartographic.longitude) ||
+      !Number.isFinite(cartographic.height) ||
+      !Number.isFinite(camera.heading) ||
+      !Number.isFinite(camera.pitch)
+    ) {
+      return;
+    }
+
+    this.lastTelemetryEmitMs = now;
 
     this.callbacks.onCameraChange({
       latitude: CesiumMath.toDegrees(cartographic.latitude),
@@ -218,39 +394,115 @@ export class GlobeController {
     return this.currentTerrainMode;
   }
 
+  /**
+   * Predictably toggles between overhead (-89.5°) and 3D terrain relief (-35°),
+   * pivoting cleanly around the ground/mountain point at screen center and
+   * restoring the previous zoom range when toggling back.
+   */
+  public toggleTilt(): void {
+    if (this.destroyed) return;
+    const pitch = this.viewer.camera.pitch;
+    const currentPitchDeg = Number.isFinite(pitch) ? CesiumMath.toDegrees(pitch) : -89.5;
+    const currentlyOverhead = !this.isTiltedState && currentPitchDeg < -60;
+
+    if (currentlyOverhead) {
+      const anchor = this.pickTerrainFocusAnchor();
+      this.previousTopDownRange = anchor.rangeMeters;
+      this.isTiltedState = true;
+      this.tiltTo(this.lastObliquePitchDeg, 0.65);
+    } else {
+      this.isTiltedState = false;
+      this.tiltTo(TILT_TOP_DOWN_DEG, 0.65);
+    }
+  }
+
   public async setImageryLayer(layerId: ImageryLayerId): Promise<void> {
     if (this.destroyed) return;
+
+    if (layerId === 'ion-world' && !this.hasIonToken) {
+      this.callbacks.onLayerChange?.(
+        this.currentLayerId,
+        false,
+        'VITE_CESIUM_ION_TOKEN is missing in .env. Add a Cesium ion token to enable Cesium World Imagery.',
+      );
+      return;
+    }
+
+    // Reuse already-initialized imagery layer immediately without extra network/API requests.
+    const cachedLayer = this.cachedImageryLayers.get(layerId);
+    if (cachedLayer) {
+      this.showOnlyLayer(layerId);
+      this.currentLayerId = layerId;
+      this.viewer.scene.requestRender();
+      this.callbacks.onLayerChange?.(layerId, false, null);
+      return;
+    }
 
     this.clearImageryErrorListener();
 
     try {
-      const provider = await createImageryProvider(layerId);
+      const provider =
+        this.cachedProviders.get(layerId) ?? (await createImageryProvider(layerId));
       if (this.destroyed) return;
 
-      // Surface tile errors honestly without crashing or spamming the UI.
-      this.removeImageryErrorListener = provider.errorEvent.addEventListener(() => {
+      this.cachedProviders.set(layerId, provider);
+
+      this.removeImageryErrorListener = provider.errorEvent.addEventListener((err: unknown) => {
         if (layerId !== 'offline' && !this.destroyed) {
-          this.callbacks.onLayerChange?.(
-            layerId,
-            false,
-            'Some map tiles failed to load. Check your connection or switch to Offline Atlas.',
-          );
+          const message =
+            layerId === 'ion-world'
+              ? describeIonError(err, 'Cesium World Imagery tiles')
+              : 'Some map tiles failed to load. Check your connection or switch to Offline Atlas.';
+          this.callbacks.onLayerChange?.(layerId, false, message);
           this.clearImageryErrorListener();
         }
       });
 
-      this.swapImageryLayer(provider);
+      this.registerAndShowLayer(layerId, provider);
       this.currentLayerId = layerId;
+      this.viewer.scene.requestRender();
       this.callbacks.onLayerChange?.(layerId, false, null);
-    } catch {
+    } catch (error) {
       if (this.destroyed) return;
+
+      if (layerId === 'ion-world') {
+        const ionErrorMessage = describeIonError(error, 'Cesium World Imagery');
+        try {
+          const existingEsri = this.cachedImageryLayers.get('satellite');
+          if (existingEsri) {
+            this.showOnlyLayer('satellite');
+          } else {
+            const esriProvider = await createImageryProvider('satellite');
+            if (this.destroyed) return;
+            this.cachedProviders.set('satellite', esriProvider);
+            this.registerAndShowLayer('satellite', esriProvider);
+          }
+          this.currentLayerId = 'satellite';
+          this.viewer.scene.requestRender();
+          this.callbacks.onLayerChange?.(
+            'satellite',
+            true,
+            `${ionErrorMessage} Falling back to Esri Satellite imagery.`,
+          );
+          return;
+        } catch {
+          // Fall through to offline fallback below.
+        }
+      }
 
       if (layerId !== 'offline') {
         try {
-          const fallbackProvider = await createImageryProvider('offline');
-          if (this.destroyed) return;
-          this.swapImageryLayer(fallbackProvider);
+          const existingOffline = this.cachedImageryLayers.get('offline');
+          if (existingOffline) {
+            this.showOnlyLayer('offline');
+          } else {
+            const fallbackProvider = await createImageryProvider('offline');
+            if (this.destroyed) return;
+            this.cachedProviders.set('offline', fallbackProvider);
+            this.registerAndShowLayer('offline', fallbackProvider);
+          }
           this.currentLayerId = 'offline';
+          this.viewer.scene.requestRender();
           this.callbacks.onLayerChange?.(
             'offline',
             true,
@@ -270,6 +522,18 @@ export class GlobeController {
     }
   }
 
+  private registerAndShowLayer(layerId: ImageryLayerId, provider: ImageryProvider): void {
+    const layer = this.viewer.imageryLayers.addImageryProvider(provider, 0);
+    this.cachedImageryLayers.set(layerId, layer);
+    this.showOnlyLayer(layerId);
+  }
+
+  private showOnlyLayer(activeId: ImageryLayerId): void {
+    for (const [id, layer] of this.cachedImageryLayers) {
+      layer.show = id === activeId;
+    }
+  }
+
   private clearImageryErrorListener(): void {
     this.removeImageryErrorListener?.();
     this.removeImageryErrorListener = null;
@@ -282,14 +546,6 @@ export class GlobeController {
     this.removeTerrainReadyListener = null;
   }
 
-  private swapImageryLayer(provider: Awaited<ReturnType<typeof createImageryProvider>>): void {
-    const layers = this.viewer.imageryLayers;
-    if (this.activeLayer) {
-      layers.remove(this.activeLayer, true);
-    }
-    this.activeLayer = layers.addImageryProvider(provider, 0);
-  }
-
   public async setTerrainMode(mode: TerrainMode): Promise<void> {
     if (this.destroyed) return;
 
@@ -298,6 +554,7 @@ export class GlobeController {
     if (mode === 'ellipsoid') {
       this.viewer.terrainProvider = new EllipsoidTerrainProvider();
       this.currentTerrainMode = 'ellipsoid';
+      this.viewer.scene.requestRender();
       this.callbacks.onTerrainChange?.('ellipsoid', null);
       return;
     }
@@ -305,7 +562,7 @@ export class GlobeController {
     if (!this.hasIonToken) {
       this.callbacks.onTerrainChange?.(
         'ellipsoid',
-        'Add VITE_CESIUM_ION_TOKEN to client/.env to enable Cesium World Terrain.',
+        'Add VITE_CESIUM_ION_TOKEN to the root .env file to enable Cesium World Terrain.',
       );
       return;
     }
@@ -319,39 +576,44 @@ export class GlobeController {
       this.removeTerrainReadyListener = worldTerrain.readyEvent.addEventListener(() => {
         if (this.destroyed) return;
         this.currentTerrainMode = 'world';
+        this.viewer.scene.requestRender();
         this.callbacks.onTerrainChange?.('world', null);
         this.clearTerrainListeners();
       });
 
-      // Handle invalid tokens or offline Cesium ion responses asynchronously.
-      this.removeTerrainErrorListener = worldTerrain.errorEvent.addEventListener(() => {
+      this.removeTerrainErrorListener = worldTerrain.errorEvent.addEventListener((error: unknown) => {
         if (this.destroyed) return;
         this.clearTerrainListeners();
         this.viewer.terrainProvider = new EllipsoidTerrainProvider();
         this.currentTerrainMode = 'ellipsoid';
+        this.viewer.scene.requestRender();
         this.callbacks.onTerrainChange?.(
           'ellipsoid',
-          'Cesium World Terrain failed to load (verify VITE_CESIUM_ION_TOKEN). Using Ellipsoid.',
+          `${describeIonError(error, 'Cesium World Terrain')} Using Ellipsoid.`,
         );
       });
 
       this.viewer.scene.setTerrain(worldTerrain);
       this.currentTerrainMode = 'world';
+      this.viewer.scene.requestRender();
       this.callbacks.onTerrainChange?.('world', null);
-    } catch {
+    } catch (error) {
       if (this.destroyed) return;
       this.clearTerrainListeners();
       this.viewer.terrainProvider = new EllipsoidTerrainProvider();
       this.currentTerrainMode = 'ellipsoid';
+      this.viewer.scene.requestRender();
       this.callbacks.onTerrainChange?.(
         'ellipsoid',
-        'Cesium World Terrain could not be loaded. Reverted to Ellipsoid.',
+        `${describeIonError(error, 'Cesium World Terrain')} Reverted to Ellipsoid.`,
       );
     }
   }
 
-  public flyToPreset(preset: CameraPreset, durationSeconds = 1.6): void {
+  public flyToPreset(preset: CameraPreset, durationSeconds = 1.4): void {
     if (this.destroyed) return;
+
+    this.viewer.camera.cancelFlight();
 
     this.viewer.camera.flyTo({
       destination: Cartesian3.fromDegrees(
@@ -366,6 +628,10 @@ export class GlobeController {
       },
       duration: durationSeconds,
       easingFunction: EasingFunction.QUADRATIC_IN_OUT,
+      complete: () => {
+        if (this.destroyed) return;
+        this.emitCameraTelemetry(true);
+      },
     });
   }
 
@@ -374,6 +640,7 @@ export class GlobeController {
     const height = this.viewer.camera.positionCartographic.height;
     const moveAmount = Math.max(250, height * 0.4);
     this.viewer.camera.zoomIn(moveAmount);
+    this.viewer.scene.requestRender();
   }
 
   public zoomOut(): void {
@@ -381,68 +648,75 @@ export class GlobeController {
     const height = this.viewer.camera.positionCartographic.height;
     const moveAmount = Math.max(400, Math.min(height * 0.65, 18_000_000));
     this.viewer.camera.zoomOut(moveAmount);
+    this.viewer.scene.requestRender();
   }
 
   public resetNorth(): void {
     if (this.destroyed) return;
-    const camera = this.viewer.camera;
-    const current = Cartographic.fromCartesian(camera.positionWC);
+    const { camera } = this.viewer;
+    const anchor = this.pickTerrainFocusAnchor();
+    const safePitch = Number.isFinite(camera.pitch)
+      ? Math.min(TILT_MIN_PITCH_RAD, camera.pitch)
+      : CesiumMath.toRadians(-90);
 
-    camera.flyTo({
-      destination: Cartesian3.fromRadians(current.longitude, current.latitude, current.height),
-      orientation: {
-        heading: 0,
-        pitch: camera.pitch,
-        roll: 0,
-      },
-      duration: 0.65,
+    camera.cancelFlight();
+    this.scratchSphere.center = anchor.targetCartesian;
+    this.scratchSphere.radius = 0;
+
+    camera.flyToBoundingSphere(this.scratchSphere, {
+      offset: new HeadingPitchRange(0, safePitch, anchor.rangeMeters),
+      duration: 0.6,
       easingFunction: EasingFunction.QUADRATIC_IN_OUT,
-    });
-  }
-
-  public toggleTilt(): void {
-    if (this.destroyed) return;
-    const camera = this.viewer.camera;
-    const currentPitchDeg = CesiumMath.toDegrees(camera.pitch);
-    const targetPitchDeg = currentPitchDeg < -70 ? -40 : -90;
-    const current = Cartographic.fromCartesian(camera.positionWC);
-
-    camera.flyTo({
-      destination: Cartesian3.fromRadians(current.longitude, current.latitude, current.height),
-      orientation: {
-        heading: camera.heading,
-        pitch: CesiumMath.toRadians(targetPitchDeg),
-        roll: 0,
+      complete: () => {
+        if (this.destroyed) return;
+        camera.lookAtTransform(Matrix4.IDENTITY);
+        this.viewer.scene.requestRender();
       },
-      duration: 0.75,
-      easingFunction: EasingFunction.QUADRATIC_IN_OUT,
+      cancel: () => {
+        if (this.destroyed) return;
+        camera.lookAtTransform(Matrix4.IDENTITY);
+      },
     });
   }
 
   public resetView(): void {
-    this.flyToPreset(DEFAULT_CAMERA_PRESET, 1.4);
+    this.flyToPreset(DEFAULT_CAMERA_PRESET, 1.3);
   }
 
   /**
-   * One-shot smooth focus toward a geographic coordinate (used on Phase 3
-   * aircraft search/info panel "Center" action — does not enable follow mode).
+   * One-shot smooth focus toward a geographic coordinate (used by aircraft
+   * search/info panel "Center" action).
    */
   public flyToCoordinates(
     latitude: number,
     longitude: number,
     altitudeMeters = 450_000,
-    durationSeconds = 1.2,
+    durationSeconds = 1.1,
   ): void {
     if (this.destroyed) return;
-    this.viewer.camera.flyTo({
-      destination: Cartesian3.fromDegrees(longitude, latitude, Math.max(15_000, altitudeMeters)),
-      orientation: {
-        heading: this.viewer.camera.heading,
-        pitch: CesiumMath.toRadians(-75),
-        roll: 0,
-      },
+    this.viewer.camera.cancelFlight();
+
+    const target = Cartesian3.fromDegrees(longitude, latitude, 0);
+    this.scratchSphere.center = target;
+    this.scratchSphere.radius = 0;
+
+    this.viewer.camera.flyToBoundingSphere(this.scratchSphere, {
+      offset: new HeadingPitchRange(
+        Number.isFinite(this.viewer.camera.heading) ? this.viewer.camera.heading : 0,
+        CesiumMath.toRadians(-55),
+        Math.max(15_000, altitudeMeters),
+      ),
       duration: durationSeconds,
       easingFunction: EasingFunction.QUADRATIC_IN_OUT,
+      complete: () => {
+        if (this.destroyed) return;
+        this.viewer.camera.lookAtTransform(Matrix4.IDENTITY);
+        this.emitCameraTelemetry(true);
+      },
+      cancel: () => {
+        if (this.destroyed) return;
+        this.viewer.camera.lookAtTransform(Matrix4.IDENTITY);
+      },
     });
   }
 
@@ -450,6 +724,7 @@ export class GlobeController {
     if (this.destroyed) return;
     this.viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
     this.viewer.resize();
+    this.viewer.scene.requestRender();
   }
 
   public destroy(): void {
@@ -461,6 +736,8 @@ export class GlobeController {
     this.removeTileProgressListener();
     this.removeRenderErrorListener();
     this.viewer.camera.moveEnd.removeEventListener(this.handleMoveEnd);
+    this.cachedImageryLayers.clear();
+    this.cachedProviders.clear();
     this.viewer.destroy();
   }
 }

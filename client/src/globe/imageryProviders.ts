@@ -1,21 +1,30 @@
 import {
   ArcGisMapServerImageryProvider,
   Credit,
+  IonWorldImageryStyle,
   OpenStreetMapImageryProvider,
   TileMapServiceImageryProvider,
-  UrlTemplateImageryProvider,
   buildModuleUrl,
+  createWorldImageryAsync,
   type ImageryProvider,
 } from 'cesium';
 import type { ImageryLayerId } from '@flight-trace/shared';
 import type { ImageryLayerDefinition } from '@/types/globe';
 
 /**
- * Free / open-access imagery providers with explicit attribution.
- * No paid keys are assumed; commercial production deployments should verify
- * each provider's license and usage policy.
+ * Imagery provider catalog.
+ * - `ion-world` (Cesium World Imagery, Asset 2) requires `VITE_CESIUM_ION_TOKEN`.
+ * - Esri, CARTO, OpenStreetMap, and Offline NaturalEarthII do not require a Cesium ion token.
  */
 export const IMAGERY_LAYERS: ImageryLayerDefinition[] = [
+  {
+    id: 'ion-world',
+    label: 'Cesium World',
+    description: 'Cesium ion Aerial',
+    attribution: 'Cesium ion World Imagery (Bing Maps Aerial) — attribution rendered by CesiumJS',
+    requiresNetwork: true,
+    requiresIonToken: true,
+  },
   {
     id: 'satellite',
     label: 'Satellite',
@@ -26,8 +35,8 @@ export const IMAGERY_LAYERS: ImageryLayerDefinition[] = [
   {
     id: 'dark',
     label: 'Dark Radar',
-    description: 'CARTO Dark Matter',
-    attribution: '© OpenStreetMap contributors © CARTO',
+    description: 'Esri Dark Gray Canvas',
+    attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',
     requiresNetwork: true,
   },
   {
@@ -47,11 +56,16 @@ export const IMAGERY_LAYERS: ImageryLayerDefinition[] = [
 ];
 
 export function getImageryLayerDefinition(id: ImageryLayerId): ImageryLayerDefinition {
-  return IMAGERY_LAYERS.find((layer) => layer.id === id) ?? IMAGERY_LAYERS[0]!;
+  return IMAGERY_LAYERS.find((layer) => layer.id === id) ?? IMAGERY_LAYERS[1]!;
 }
 
 export async function createImageryProvider(id: ImageryLayerId): Promise<ImageryProvider> {
   switch (id) {
+    case 'ion-world':
+      return createWorldImageryAsync({
+        style: IonWorldImageryStyle.AERIAL,
+      });
+
     case 'satellite':
       return ArcGisMapServerImageryProvider.fromUrl(
         'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer',
@@ -63,15 +77,14 @@ export async function createImageryProvider(id: ImageryLayerId): Promise<Imagery
       );
 
     case 'dark':
-      return new UrlTemplateImageryProvider({
-        url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
-        subdomains: ['a', 'b', 'c', 'd'],
-        minimumLevel: 0,
-        maximumLevel: 19,
-        credit: new Credit(
-          '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>',
-        ),
-      });
+      return ArcGisMapServerImageryProvider.fromUrl(
+        'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer',
+        {
+          credit: new Credit(
+            'Tiles © <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> — Esri, HERE, Garmin, © OpenStreetMap contributors',
+          ),
+        },
+      );
 
     case 'street':
       return new OpenStreetMapImageryProvider({

@@ -6,6 +6,7 @@ export interface ImageryLayerDefinition {
   description: string;
   attribution: string;
   requiresNetwork: boolean;
+  requiresIonToken?: boolean;
 }
 
 export interface CameraPreset {
