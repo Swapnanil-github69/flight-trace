@@ -2,21 +2,36 @@
 
 :root {
   color-scheme: dark;
-  --ft-bg: #04070e;
+  --ft-bg: #03060d;
+  --ft-surface: #060b16;
   --ft-panel: rgba(6, 11, 22, 0.88);
+  --ft-cyan: #22d3ee;
   --ft-accent: #38bdf8;
   --ft-accent-strong: #2563eb;
+  --ft-amber: #f59e0b;
+  --ft-lime: #a3e635;
+}
+
+@theme {
+  --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
 html,
 body,
 #root {
-  height: 100%;
+  min-height: 100%;
   width: 100%;
   margin: 0;
   padding: 0;
-  overflow: hidden;
   background-color: var(--ft-bg);
+  font-family: var(--font-sans);
+  scroll-behavior: smooth;
+}
+
+body {
+  overflow-x: hidden;
 }
 
 /* Keep CesiumJS attribution clearly visible and responsive across screen sizes. */
@@ -66,4 +81,154 @@ body,
 
 .ft-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(56, 189, 248, 0.4);
+}
+
+/* --- Landing page kinetic utilities --- */
+
+.ft-grid-bg {
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.ft-scanline {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.015) 0px,
+    rgba(255, 255, 255, 0.015) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+@keyframes ft-radar-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ft-pulse-ring {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+@keyframes ft-dash-flow {
+  from {
+    stroke-dashoffset: 64;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ft-float-y {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes ft-veil-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ft-beam {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+.ft-animate-radar {
+  animation: ft-radar-spin 22s linear infinite;
+}
+
+.ft-animate-radar-slow {
+  animation: ft-radar-spin 42s linear infinite reverse;
+}
+
+.ft-animate-pulse-ring {
+  animation: ft-pulse-ring 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.ft-animate-dash {
+  animation: ft-dash-flow 2.8s linear infinite;
+}
+
+.ft-animate-float {
+  animation: ft-float-y 5.5s ease-in-out infinite;
+}
+
+.ft-animate-veil {
+  animation: ft-veil-in 260ms ease-out forwards;
+}
+
+.ft-btn-beam::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 38%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.28),
+    transparent
+  );
+  transform: translateX(-120%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.ft-btn-beam:hover::after {
+  animation: ft-beam 750ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ft-reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ft-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .ft-animate-radar,
+  .ft-animate-radar-slow,
+  .ft-animate-pulse-ring,
+  .ft-animate-dash,
+  .ft-animate-float {
+    animation: none !important;
+  }
+  .ft-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
 }

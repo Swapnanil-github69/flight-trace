@@ -4,13 +4,18 @@ import type {
   CameraFollowMode,
   CameraTelemetry,
   FlightRouteInfo,
+  FlightTrailPoint,
   ImageryLayerId,
   TerrainMode,
 } from '@flight-trace/shared';
-import { AircraftRenderingService } from '@/aircraft/AircraftRenderingService';
+import {
+  AircraftRenderingService,
+  type MovementMonitorStats,
+} from '@/aircraft/AircraftRenderingService';
 import { FlightRouteService } from '@/aircraft/FlightRouteService';
 import { FlightTrailService } from '@/aircraft/FlightTrailService';
 import { AircraftInfoPanel } from '@/components/aircraft/AircraftInfoPanel';
+import { MovementDebugPanel } from '@/components/aircraft/MovementDebugPanel';
 import { GlobeViewer } from '@/components/globe/GlobeViewer';
 import { NavigationControls } from '@/components/globe/NavigationControls';
 import { TelemetryBar } from '@/components/globe/TelemetryBar';
@@ -28,7 +33,11 @@ function getInitialSidebarState(): boolean {
   return window.innerWidth >= 768;
 }
 
-export function TrackingDashboard() {
+interface TrackingDashboardProps {
+  onGoHome?: () => void;
+}
+
+export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
   const controllerRef = useRef<GlobeController | null>(null);
   const rendererRef = useRef<AircraftRenderingService | null>(null);
   const trailServiceRef = useRef<FlightTrailService | null>(null);
@@ -58,9 +67,16 @@ export function TrackingDashboard() {
   const selectedRouteRef = useRef<FlightRouteInfo | null>(null);
   selectedRouteRef.current = selectedRoute;
 
-  const handleStreamSnapshot = useCallback((aircraft: AircraftState[], pollIntervalMs: number) => {
-    rendererRef.current?.applySnapshot(aircraft, pollIntervalMs);
-  }, []);
+  const handleStreamSnapshot = useCallback(
+    (
+      aircraft: AircraftState[],
+      pollIntervalMs: number,
+      previousPositions?: Record<string, FlightTrailPoint>,
+    ) => {
+      rendererRef.current?.applySnapshot(aircraft, pollIntervalMs, previousPositions);
+    },
+    [],
+  );
 
   const handleStreamUpdate = useCallback((updated: AircraftState[], removedIcao24s: string[]) => {
     rendererRef.current?.applyUpdate(updated, removedIcao24s);
@@ -335,6 +351,19 @@ export function TrackingDashboard() {
   const handleToggleModels = useCallback(() => setModelsEnabled((v) => !v), []);
   const handleToggleTrail = useCallback(() => setShowTrail((v) => !v), []);
   const handleToggleRoute = useCallback(() => setShowRoute((v) => !v), []);
+  const handleGetMonitorStats = useCallback(
+    (): MovementMonitorStats =>
+      rendererRef.current?.getMonitorStats() ?? {
+        animatingCount: 0,
+        avgBufferSize: 0,
+        clockAdvancing: false,
+        clockShouldAnimate: true,
+        selectedStatus: null,
+        selectedBufferSize: 0,
+        selectedLastTwo: [],
+      },
+    [],
+  );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -402,6 +431,7 @@ export function TrackingDashboard() {
           connectionState={connectionState}
           feedStatus={feedStatus}
           aircraftCount={aircraftCount}
+          onGoHome={onGoHome}
         />
 
         <div className="relative flex min-h-0 flex-1">
@@ -425,6 +455,17 @@ export function TrackingDashboard() {
           />
 
           <div className="relative flex-1">
+            <div className="absolute top-3 left-3 z-10">
+              <MovementDebugPanel
+                connectionState={connectionState}
+                feedStatus={feedStatus}
+                diagnostics={diagnostics}
+                aircraftCount={aircraftCount}
+                selectedAircraft={selectedAircraft}
+                getMonitorStats={handleGetMonitorStats}
+              />
+            </div>
+
             {selectedAircraft && (
               <AircraftInfoPanel
                 aircraft={selectedAircraft}

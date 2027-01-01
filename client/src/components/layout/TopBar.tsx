@@ -11,6 +11,7 @@ interface TopBarProps {
   connectionState: SocketConnectionState;
   feedStatus: AircraftStatusPayload | null;
   aircraftCount: number;
+  onGoHome?: () => void;
 }
 
 export const TopBar = memo(function TopBar({
@@ -20,6 +21,7 @@ export const TopBar = memo(function TopBar({
   connectionState,
   feedStatus,
   aircraftCount,
+  onGoHome,
 }: TopBarProps) {
   const feedBadge = (() => {
     if (connectionState === 'disconnected') {
@@ -99,7 +101,13 @@ export const TopBar = memo(function TopBar({
           )}
         </button>
 
-        <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={onGoHome}
+          disabled={!onGoHome}
+          title={onGoHome ? 'Return to Flight Trace overview' : undefined}
+          className="flex items-center gap-2.5 text-left transition hover:opacity-90 disabled:cursor-default disabled:hover:opacity-100"
+        >
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500/30 to-sky-400/15 text-sky-300 ring-1 ring-sky-400/45 shadow-[0_0_16px_rgba(56,189,248,0.18)]">
             <Plane className="h-4 w-4" />
           </div>
@@ -114,7 +122,7 @@ export const TopBar = memo(function TopBar({
               Aviation Intelligence
             </div>
           </div>
-        </div>
+        </button>
       </div>
 
       <div className="flex items-center gap-2">

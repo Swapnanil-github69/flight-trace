@@ -1,4 +1,9 @@
-import type { AircraftState, AviationAuthMode, DataFeedStatus } from './aircraft.js';
+import type {
+  AircraftState,
+  AviationAuthMode,
+  DataFeedStatus,
+  FlightTrailPoint,
+} from './aircraft.js';
 
 export interface AircraftStatusPayload {
   status: DataFeedStatus;
@@ -23,6 +28,12 @@ export interface AircraftSnapshotPayload {
   isStale: boolean;
   pollIntervalMs: number;
   aircraft: AircraftState[];
+  /**
+   * Real second-to-last observed position per ICAO24 (only for aircraft with >= 2
+   * recorded observations). Lets new clients start interpolating immediately
+   * between genuine observations without waiting a full poll cycle.
+   */
+  previousPositions?: Record<string, FlightTrailPoint>;
 }
 
 export interface AircraftUpdatePayload {

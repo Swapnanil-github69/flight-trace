@@ -4,6 +4,7 @@ import type {
   AircraftState,
   AircraftStatusPayload,
   AircraftUpdatePayload,
+  FlightTrailPoint,
 } from '@flight-trace/shared';
 import { createAircraftSocket } from '@/services/aircraftSocket';
 
@@ -15,10 +16,16 @@ export interface PipelineDiagnostics {
   lastChangedCoordinatesCount: number;
   staleAircraftCount: number;
   pollIntervalMs: number;
+  updatesReceivedCount: number;
+  lastUpdateUpdatedCount: number;
 }
 
 export interface AircraftStreamHandlers {
-  onSnapshot?: (aircraft: AircraftState[], pollIntervalMs: number) => void;
+  onSnapshot?: (
+    aircraft: AircraftState[],
+    pollIntervalMs: number,
+    previousPositions?: Record<string, FlightTrailPoint>,
+  ) => void;
   onUpdate?: (updated: AircraftState[], removedIcao24s: string[]) => void;
 }
 
@@ -30,6 +37,7 @@ export interface UseAircraftStreamResult {
   aircraftCount: number;
   selectedIcao24: string | null;
   selectedAircraft: AircraftState | null;
+  selectedPreviousAircraft: AircraftState | null;
   selectAircraft: (icao24: string | null) => void;
   getAircraftSnapshot: () => AircraftState[];
 }
@@ -43,9 +51,14 @@ export function useAircraftStream(handlers: AircraftStreamHandlers = {}): UseAir
     lastChangedCoordinatesCount: 0,
     staleAircraftCount: 0,
     pollIntervalMs: 90_000,
+    updatesReceivedCount: 0,
+    lastUpdateUpdatedCount: 0,
   });
   const [aircraftList, setAircraftList] = useState<AircraftState[]>([]);
   const [selectedIcao24, setSelectedIcao24] = useState<string | null>(null);
+  const [selectedPreviousAircraft, setSelectedPreviousAircraft] = useState<AircraftState | null>(
+    null,
+  );
 
   const mapRef = useRef<Map<string, AircraftState>>(new Map());
   const selectedRef = useRef<string | null>(null);
@@ -57,6 +70,7 @@ export function useAircraftStream(handlers: AircraftStreamHandlers = {}): UseAir
     if (selectedRef.current && !mapRef.current.has(selectedRef.current)) {
       selectedRef.current = null;
       setSelectedIcao24(null);
+      setSelectedPreviousAircraft(null);
     }
   }, []);
 
@@ -64,6 +78,7 @@ export function useAircraftStream(handlers: AircraftStreamHandlers = {}): UseAir
     const normalized = icao24 ? icao24.toLowerCase() : null;
     selectedRef.current = normalized;
     setSelectedIcao24(normalized);
+    setSelectedPreviousAircraft(null);
   }, []);
 
   const getAircraftSnapshot = useCallback(() => {
@@ -100,9 +115,17 @@ export function useAircraftStream(handlers: AircraftStreamHandlers = {}): UseAir
     };
 
     const handleSnapshot = (payload: AircraftSnapshotPayload) => {
+      const currentMap = mapRef.current;
       const nextMap = new Map<string, AircraftState>();
       for (const aircraft of payload.aircraft) {
-        nextMap.set(aircraft.icao24.toLowerCase(), aircraft);
+        const id = aircraft.icao24.toLowerCase();
+        const existing = currentMap.get(id);
+        // Never allow an older cached snapshot on reconnect to overwrite fresher live state.
+        if (existing && existing.lastContactMs > aircraft.lastContactMs) {
+          nextMap.set(id, existing);
+        } else {
+          nextMap.set(id, aircraft);
+        }
       }
       mapRef.current = nextMap;
       setDiagnostics((prev) => ({
@@ -114,26 +137,48 @@ export function useAircraftStream(handlers: AircraftStreamHandlers = {}): UseAir
       handlersRef.current.onSnapshot?.(
         Array.from(nextMap.values()),
         payload.pollIntervalMs ?? 90_000,
+        payload.previousPositions,
       );
       publishList();
     };
 
     const handleUpdate = (payload: AircraftUpdatePayload) => {
       const map = mapRef.current;
+      const activeId = selectedRef.current;
+      const prevSelected = activeId ? (map.get(activeId) ?? null) : null;
+      const acceptedUpdates: AircraftState[] = [];
+
       for (const icao24 of payload.removedIcao24s) {
         map.delete(icao24.toLowerCase());
       }
       for (const aircraft of payload.updated) {
-        map.set(aircraft.icao24.toLowerCase(), aircraft);
+        const id = aircraft.icao24.toLowerCase();
+        const existing = map.get(id);
+        // Reject out-of-order older observations so positions never move backward.
+        if (existing && existing.lastContactMs > aircraft.lastContactMs) {
+          continue;
+        }
+        map.set(id, aircraft);
+        acceptedUpdates.push(aircraft);
       }
+
+      if (activeId && prevSelected) {
+        const nextSelected = acceptedUpdates.find((a) => a.icao24.toLowerCase() === activeId);
+        if (nextSelected) {
+          setSelectedPreviousAircraft(prevSelected);
+        }
+      }
+
       setDiagnostics((prev) => ({
         ...prev,
         lastFrontendUpdateMs: Date.now(),
         lastReceivedCount: payload.receivedCount,
         lastChangedCoordinatesCount: payload.changedCoordinatesCount,
         staleAircraftCount: payload.staleAircraftCount,
+        updatesReceivedCount: prev.updatesReceivedCount + 1,
+        lastUpdateUpdatedCount: acceptedUpdates.length,
       }));
-      handlersRef.current.onUpdate?.(payload.updated, payload.removedIcao24s);
+      handlersRef.current.onUpdate?.(acceptedUpdates, payload.removedIcao24s);
       publishList();
     };
 
@@ -167,6 +212,7 @@ export function useAircraftStream(handlers: AircraftStreamHandlers = {}): UseAir
     aircraftCount: aircraftList.length,
     selectedIcao24,
     selectedAircraft,
+    selectedPreviousAircraft,
     selectAircraft,
     getAircraftSnapshot,
   };

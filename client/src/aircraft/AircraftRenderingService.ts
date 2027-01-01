@@ -9,6 +9,7 @@ import {
   HeadingPitchRange,
   HeadingPitchRoll,
   HorizontalOrigin,
+  JulianDate,
   Math as CesiumMath,
   Matrix4,
   Model,
@@ -23,15 +24,31 @@ import {
   type Event,
   type Viewer,
 } from 'cesium';
-import type { AircraftMetadata, AircraftState, CameraFollowMode } from '@flight-trace/shared';
+import type {
+  AircraftMetadata,
+  AircraftState,
+  CameraFollowMode,
+  FlightTrailPoint,
+} from '@flight-trace/shared';
 import {
   resolveAircraftModel,
   type AircraftModelDefinition,
 } from './AircraftModelRegistry';
 import {
   AircraftPositionInterpolationService,
+  type AircraftMovementStatus,
   type InterpolatedPose,
 } from './AircraftPositionInterpolationService';
+
+export interface MovementMonitorStats {
+  animatingCount: number;
+  avgBufferSize: number;
+  clockAdvancing: boolean;
+  clockShouldAnimate: boolean;
+  selectedStatus: AircraftMovementStatus | null;
+  selectedBufferSize: number;
+  selectedLastTwo: Array<{ lat: number; lon: number; alt: number; timestampMs: number }>;
+}
 
 interface RenderEntry {
   icao24: string;
@@ -176,7 +193,7 @@ export class AircraftRenderingService {
   private readonly metadataByIcao24 = new Map<string, AircraftMetadata>();
   private readonly requestedMetadata = new Set<string>();
   private readonly pickHandler: ScreenSpaceEventHandler;
-  private readonly removePreRender: Event.RemoveCallback;
+  private readonly removePreUpdate: Event.RemoveCallback;
   private readonly removeCameraChanged: Event.RemoveCallback;
   private readonly callbacks: AircraftRenderingCallbacks;
 
@@ -189,6 +206,9 @@ export class AircraftRenderingService {
   private followMode: CameraFollowMode = 'free';
   private lastHoverPickMs = 0;
   private lastModelEvalMs = 0;
+  private animatingCount = 0;
+  private lastClockTime: JulianDate | null = null;
+  private clockAdvancing = false;
   private isPointerDown = false;
   private destroyed = false;
 
@@ -228,7 +248,10 @@ export class AircraftRenderingService {
       disableDepthTestDistance: Number.POSITIVE_INFINITY,
     });
 
-    this.removePreRender = viewer.scene.preRender.addEventListener(this.handlePreRender);
+    // Drive aircraft interpolation & modelMatrix updates in `scene.preUpdate` so
+    // Cesium's `primitives.update()` uploads the fresh GPU transforms on the SAME frame.
+    // (`preRender` runs AFTER `Model.update()`, which leaves models lagging behind.)
+    this.removePreUpdate = viewer.scene.preUpdate.addEventListener(this.handlePreUpdate);
     this.removeCameraChanged = viewer.camera.changed.addEventListener(() => {
       this.scheduleModelEvaluation();
     });
@@ -264,6 +287,46 @@ export class AircraftRenderingService {
     return null;
   }
 
+  public getAnimatingCount(): number {
+    return this.animatingCount;
+  }
+
+  public getMonitorStats(): MovementMonitorStats {
+    let totalSamples = 0;
+    for (const entry of this.entries.values()) {
+      totalSamples += entry.pose.samples.length;
+    }
+    const avgBufferSize = this.entries.size > 0 ? totalSamples / this.entries.size : 0;
+
+    let selectedStatus: AircraftMovementStatus | null = null;
+    let selectedBufferSize = 0;
+    let selectedLastTwo: Array<{ lat: number; lon: number; alt: number; timestampMs: number }> = [];
+
+    if (this.selectedIcao24) {
+      const entry = this.entries.get(this.selectedIcao24);
+      if (entry) {
+        selectedStatus = entry.pose.movementStatus;
+        selectedBufferSize = entry.pose.samples.length;
+        selectedLastTwo = entry.pose.samples.slice(-2).map((s) => ({
+          lat: s.lat,
+          lon: s.lon,
+          alt: s.alt,
+          timestampMs: s.timestampMs,
+        }));
+      }
+    }
+
+    return {
+      animatingCount: this.animatingCount,
+      avgBufferSize,
+      clockAdvancing: this.clockAdvancing,
+      clockShouldAnimate: this.viewer.clock.shouldAnimate,
+      selectedStatus,
+      selectedBufferSize,
+      selectedLastTwo,
+    };
+  }
+
   public setPollIntervalMs(pollIntervalMs: number): void {
     this.interpolator.setPollIntervalMs(pollIntervalMs);
   }
@@ -292,7 +355,11 @@ export class AircraftRenderingService {
     this.viewer.scene.requestRender();
   }
 
-  public applySnapshot(aircraftList: AircraftState[], pollIntervalMs?: number): void {
+  public applySnapshot(
+    aircraftList: AircraftState[],
+    pollIntervalMs?: number,
+    previousPositions?: Record<string, FlightTrailPoint>,
+  ): void {
     if (this.destroyed) return;
     if (pollIntervalMs) {
       this.interpolator.setPollIntervalMs(pollIntervalMs);
@@ -306,7 +373,8 @@ export class AircraftRenderingService {
       if (aircraft.latitude === null || aircraft.longitude === null) continue;
       const id = aircraft.icao24.toLowerCase();
       seen.add(id);
-      this.upsertAircraft(id, aircraft, nowPerfMs, nowEpochMs, false);
+      const exists = this.entries.has(id);
+      this.upsertAircraft(id, aircraft, nowPerfMs, nowEpochMs, exists, previousPositions?.[id]);
     }
 
     for (const [id, entry] of this.entries) {
@@ -399,7 +467,7 @@ export class AircraftRenderingService {
     const hasHeading = entry.pose.hasHeading;
     entry.billboard.color = isSelected
       ? COLOR_SELECTED
-      : entry.pose.isStale
+      : entry.pose.movementStatus === 'stale'
         ? COLOR_STALE
         : entry.pose.onGround
           ? COLOR_GROUND
@@ -414,12 +482,13 @@ export class AircraftRenderingService {
     nowPerfMs: number,
     nowEpochMs: number,
     interpolate: boolean,
+    previousPoint?: FlightTrailPoint,
   ): void {
     const isSelected = id === this.selectedIcao24;
     const existing = this.entries.get(id);
 
     if (!existing) {
-      const pose = this.interpolator.createPose(aircraft, nowPerfMs, nowEpochMs);
+      const pose = this.interpolator.createPose(aircraft, nowPerfMs, nowEpochMs, previousPoint);
       const worldPosition = Cartesian3.fromDegrees(pose.curLon, pose.curLat, pose.curAlt);
       const billboard = this.collection.add({
         id,
@@ -427,7 +496,7 @@ export class AircraftRenderingService {
         image: pose.hasHeading ? this.aircraftIcon : this.unknownHeadingIcon,
         color: isSelected
           ? COLOR_SELECTED
-          : pose.isStale
+          : pose.movementStatus === 'stale'
             ? COLOR_STALE
             : pose.onGround
               ? COLOR_GROUND
@@ -695,7 +764,8 @@ export class AircraftRenderingService {
   private syncModelTransform(entry: RenderEntry): void {
     const active = this.activeModels.get(entry.icao24);
     if (!active?.model) return;
-    this.computeModelMatrix(entry, active.def, active.model.modelMatrix);
+    this.computeModelMatrix(entry, active.def, this.scratchMatrix);
+    active.model.modelMatrix = Matrix4.clone(this.scratchMatrix, active.model.modelMatrix);
   }
 
   private applyCameraFollow(): void {
@@ -733,23 +803,24 @@ export class AircraftRenderingService {
     this.viewer.camera.lookAt(entry.worldPosition, this.scratchFollowHpr);
   }
 
-  private readonly handlePreRender = (): void => {
+  private readonly handlePreUpdate = (): void => {
     if (this.destroyed) return;
     const nowPerfMs = performance.now();
-    let anyAnimating = false;
-    let modelStillLoading = false;
+    const nowEpochMs = Date.now();
+    let activeAnimations = 0;
 
-    for (const active of this.activeModels.values()) {
-      if (active.model && !active.ready && !active.failed) {
-        modelStillLoading = true;
-      }
+    // Verify Cesium's internal clock is advancing frame-to-frame.
+    const currentClock = this.viewer.clock.currentTime;
+    if (this.lastClockTime) {
+      this.clockAdvancing = !JulianDate.equals(currentClock, this.lastClockTime);
     }
+    this.lastClockTime = JulianDate.clone(currentClock, this.lastClockTime ?? undefined);
 
     for (const entry of this.entries.values()) {
       if (!entry.pose.animating) continue;
 
-      if (this.interpolator.step(entry.pose, nowPerfMs)) {
-        anyAnimating = true;
+      if (this.interpolator.step(entry.pose, nowPerfMs, nowEpochMs)) {
+        activeAnimations += 1;
       }
 
       Cartesian3.fromDegrees(
@@ -768,6 +839,8 @@ export class AircraftRenderingService {
       this.syncModelTransform(entry);
     }
 
+    this.animatingCount = activeAnimations;
+
     if (this.selectedIcao24) {
       const selected = this.entries.get(this.selectedIcao24);
       if (selected) {
@@ -779,11 +852,6 @@ export class AircraftRenderingService {
       } else {
         this.selectionRing.show = false;
       }
-    }
-
-    // Keep requesting frames while aircraft smoothly glide OR a GLB finishes shader compile.
-    if (anyAnimating || modelStillLoading) {
-      this.viewer.scene.requestRender();
     }
   };
 
@@ -811,7 +879,7 @@ export class AircraftRenderingService {
   public destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
-    this.removePreRender();
+    this.removePreUpdate();
     this.removeCameraChanged();
     this.pickHandler.destroy();
     const canvas = this.viewer.scene.canvas;

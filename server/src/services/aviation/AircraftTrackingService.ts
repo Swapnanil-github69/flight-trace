@@ -103,6 +103,7 @@ export class AircraftTrackingService {
       isStale: this.isStale,
       pollIntervalMs: this.options.pollIntervalMs,
       aircraft: this.cache.getAll(),
+      previousPositions: this.trailStore.getPreviousPositions(),
     };
   }
 

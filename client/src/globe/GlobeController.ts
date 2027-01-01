@@ -104,8 +104,9 @@ export class GlobeController {
       Ion.defaultAccessToken = ionToken;
     }
 
-    // Create a single 3D Viewer with on-demand rendering to keep idle GPU/CPU near zero
-    // while still animating camera flights and live aircraft interpolation smoothly.
+    // Create a single 3D Viewer with continuous rendering enabled so live
+    // interpolated aircraft positions and 3D model matrices animate smoothly
+    // every frame (never stalling under requestRenderMode: true).
     this.viewer = new Viewer(container, {
       animation: false,
       baseLayerPicker: false,
@@ -121,8 +122,7 @@ export class GlobeController {
       navigationInstructionsInitiallyVisible: false,
       sceneMode: SceneMode.SCENE3D,
       shouldAnimate: true,
-      requestRenderMode: true,
-      maximumRenderTimeChange: Number.POSITIVE_INFINITY,
+      requestRenderMode: false,
       terrainProvider: new EllipsoidTerrainProvider(),
       msaaSamples: 4,
     });

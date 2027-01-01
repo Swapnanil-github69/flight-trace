@@ -51,4 +51,18 @@ export class FlightTrailStore {
   public getTrail(icao24: string): FlightTrailPoint[] {
     return this.trails.get(icao24.trim().toLowerCase()) ?? [];
   }
+
+  /**
+   * Returns the real second-to-last observed coordinate for every aircraft that
+   * has at least two distinct observations recorded in memory.
+   */
+  public getPreviousPositions(): Record<string, FlightTrailPoint> {
+    const out: Record<string, FlightTrailPoint> = {};
+    for (const [id, points] of this.trails) {
+      if (points.length >= 2) {
+        out[id] = points[points.length - 2]!;
+      }
+    }
+    return out;
+  }
 }
