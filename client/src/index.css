@@ -3,12 +3,12 @@
 
 :root {
   color-scheme: dark;
-  --ft-bg: #03060d;
-  --ft-surface: #060b16;
-  --ft-panel: rgba(6, 11, 22, 0.88);
+  --ft-bg: #000000;
+  --ft-surface: #0a0b0f;
+  --ft-panel: rgba(8, 9, 12, 0.92);
   --ft-cyan: #22d3ee;
   --ft-accent: #38bdf8;
-  --ft-accent-strong: #2563eb;
+  --ft-accent-strong: #ffffff;
   --ft-amber: #f59e0b;
   --ft-lime: #a3e635;
 }
@@ -303,6 +303,295 @@ html.light .cesium-widget-credits {
 
 html.light .cesium-widget-credits a {
   color: #0369a1 !important;
+}
+
+/* --- Pitch Black Stealth Dark Theme Palette ---
+   Pitch Black #000000 · Carbon #08090C · Graphite #111318 · Hairline #232732 · Ice White #FFFFFF · Cyan #22D3EE */
+html.dark body {
+  background-color: #000000;
+  color: #f4f5f7;
+}
+
+html.dark .ft-landing {
+  --ft-ld-black: #000000;
+  --ft-ld-carbon: #08090c;
+  --ft-ld-graphite: #111318;
+  --ft-ld-border: rgba(255, 255, 255, 0.11);
+  background-color: #000000 !important;
+  color: #f4f5f7;
+}
+
+html.dark .ft-landing [class*='bg-[#02050c]'],
+html.dark .ft-landing [class*='bg-[#03060d]'] {
+  background-color: #000000 !important;
+}
+
+html.dark .ft-landing [class*='bg-[#030712]'],
+html.dark .ft-landing [class*='bg-[#040916]'],
+html.dark .ft-landing [class*='bg-[#040a16]'] {
+  background-color: rgba(8, 9, 12, 0.88) !important;
+}
+
+html.dark .ft-landing [class*='bg-[#050b18]'],
+html.dark .ft-landing [class*='bg-[#060d1c]'],
+html.dark .ft-landing [class*='bg-[#060f21]'],
+html.dark .ft-landing [class*='bg-[#061124]'],
+html.dark .ft-landing [class*='bg-[#070d1b]'],
+html.dark .ft-landing [class*='bg-[#070f20]'],
+html.dark .ft-landing [class*='bg-[#071022]'] {
+  background-color: rgba(17, 19, 24, 0.86) !important;
+}
+
+html.dark .ft-landing [class*='from-[#071124]'] {
+  --tw-gradient-from: rgba(17, 19, 24, 0.96) !important;
+}
+
+html.dark .ft-landing [class*='to-[#040914]'],
+html.dark .ft-landing [class*='to-[#040813]'] {
+  --tw-gradient-to: rgba(0, 0, 0, 0.98) !important;
+}
+
+html.dark .ft-landing [class*='hover:bg-[#0a1326]']:hover,
+html.dark .ft-landing [class*='hover:bg-[#091329]']:hover,
+html.dark .ft-landing [class*='hover:bg-[#0a152b]']:hover,
+html.dark .ft-landing [class*='hover:bg-[#0a1834]']:hover {
+  background-color: #181b22 !important;
+}
+
+html.dark .ft-landing [class*='border-white/10'],
+html.dark .ft-landing [class*='border-white/15'],
+html.dark .ft-landing [class*='border-white/[0.06]'] {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html.dark .ft-landing [class*='border-cyan-400/10'],
+html.dark .ft-landing [class*='border-cyan-400/15'],
+html.dark .ft-landing [class*='border-cyan-400/20'],
+html.dark .ft-landing [class*='border-cyan-400/25'] {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+html.dark .ft-landing [class*='border-cyan-400/50'] {
+  border-color: rgba(34, 211, 238, 0.65) !important;
+}
+
+html.dark .ft-landing [class*='border-lime-400/20'] {
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+html.dark .ft-landing .ft-grid-bg {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+}
+
+html.dark .ft-landing .ft-hero-veil-left {
+  background-image: linear-gradient(
+    to right,
+    #000000 0%,
+    rgba(0, 0, 0, 0.78) 44%,
+    rgba(0, 0, 0, 0) 100%
+  ) !important;
+}
+
+html.dark .ft-landing .ft-hero-veil-bottom {
+  background-image: linear-gradient(
+    to top,
+    #000000 0%,
+    rgba(0, 0, 0, 0.85) 55%,
+    rgba(0, 0, 0, 0) 100%
+  ) !important;
+}
+
+html.dark .ft-landing .ft-header-transparent {
+  background-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.92),
+    rgba(0, 0, 0, 0)
+  ) !important;
+}
+
+/* Primary stealth crisp-white CTAs on pitch black */
+html.dark .ft-landing .ft-btn-beam {
+  background-image: linear-gradient(180deg, #ffffff 0%, #e4e6eb 100%) !important;
+  color: #000000 !important;
+  box-shadow: 0 0 28px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+html.dark .ft-landing .ft-btn-beam:hover {
+  box-shadow: 0 0 42px rgba(34, 211, 238, 0.28), 0 0 20px rgba(255, 255, 255, 0.22) !important;
+}
+
+/* Display gradient accent headline */
+html.dark .ft-landing .bg-gradient-to-r.from-cyan-300.via-sky-400.to-blue-500.bg-clip-text {
+  background-image: linear-gradient(95deg, #ffffff 0%, #a5f3fc 48%, #22d3ee 100%) !important;
+}
+
+/* Ultra-restrained atmospheric orbs on pure OLED black */
+html.dark .ft-landing [class*='bg-blue-600/18'],
+html.dark .ft-landing [class*='bg-blue-600/15'],
+html.dark .ft-landing [class*='bg-amber-500/10'] {
+  background-color: rgba(255, 255, 255, 0.04) !important;
+}
+
+html.dark .ft-landing [class*='bg-cyan-500/10'],
+html.dark .ft-landing [class*='bg-cyan-500/15'],
+html.dark .ft-landing [class*='bg-cyan-500/12'] {
+  background-color: rgba(34, 211, 238, 0.1) !important;
+}
+
+html.dark .ft-landing [class*='from-cyan-500/15'] {
+  --tw-gradient-from: rgba(255, 255, 255, 0.08) !important;
+}
+
+html.dark .ft-landing [class*='to-blue-600/10'] {
+  --tw-gradient-to: rgba(34, 211, 238, 0.08) !important;
+}
+
+html.dark .ft-landing [class*='bg-lime-500/[0.04]'] {
+  background-color: rgba(255, 255, 255, 0.03) !important;
+}
+
+html.dark .ft-landing .ft-glide-pill {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+  --tw-ring-color: rgba(255, 255, 255, 0.35) !important;
+}
+
+/* Clean monochrome silver typography */
+html.dark .ft-landing .text-slate-300 {
+  color: #d4d7dd !important;
+}
+
+html.dark .ft-landing .text-slate-400 {
+  color: #9ca3af !important;
+}
+
+html.dark .ft-landing .text-slate-500 {
+  color: #717784 !important;
+}
+
+html.dark .ft-landing .text-cyan-200,
+html.dark .ft-landing .text-cyan-300,
+html.dark .ft-landing .text-cyan-400 {
+  color: #22d3ee !important;
+}
+
+html.dark .ft-landing .text-lime-200,
+html.dark .ft-landing .text-lime-300,
+html.dark .ft-landing .text-lime-400 {
+  color: #e4e6eb !important;
+}
+
+html.dark .ft-landing .text-amber-200,
+html.dark .ft-landing .text-amber-300,
+html.dark .ft-landing .text-amber-400 {
+  color: #fbbf24 !important;
+}
+
+html.dark .ft-landing header a:hover {
+  color: #ffffff !important;
+}
+
+html.dark .ft-landing .bg-cyan-400 {
+  background-color: #22d3ee !important;
+}
+
+html.dark .ft-landing .bg-lime-400 {
+  background-color: #34d399 !important;
+}
+
+html.dark .ft-landing .bg-sky-400 {
+  background-color: #e4e6eb !important;
+}
+
+html.dark .ft-landing .bg-amber-400 {
+  background-color: #f59e0b !important;
+}
+
+html.dark .ft-landing .border-cyan-400 {
+  border-color: #22d3ee !important;
+}
+
+html.dark .ft-landing .border-amber-400 {
+  border-color: #f59e0b !important;
+}
+
+html.dark .ft-landing [class*='border-cyan-400/12'] {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+html.dark .ft-landing [class*='border-blue-500/15'] {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html.dark .ft-landing .bg-slate-800 {
+  background-color: #1f232b !important;
+}
+
+/* Header logo icon badge */
+html.dark .ft-landing [class*='from-cyan-400/25'] {
+  --tw-gradient-from: rgba(255, 255, 255, 0.14) !important;
+  --tw-gradient-to: rgba(255, 255, 255, 0.04) !important;
+}
+
+html.dark .ft-landing [class*='ring-cyan-400/45'] {
+  --tw-ring-color: rgba(255, 255, 255, 0.28) !important;
+}
+
+/* SVG airframes & path diagrams on pitch black */
+html.dark .ft-landing svg path[fill='#08162c'],
+html.dark .ft-landing svg path[fill='#0b1f3d'],
+html.dark .ft-landing svg rect[fill='#071326'],
+html.dark .ft-landing svg circle[fill='#061224'] {
+  fill: #0d0f14 !important;
+}
+
+html.dark .ft-landing svg path[stroke='#38bdf8'],
+html.dark .ft-landing svg line[stroke='#22d3ee'],
+html.dark .ft-landing svg path[stroke='#22d3ee'] {
+  stroke: #22d3ee !important;
+}
+
+html.dark .ft-landing svg circle[fill='#22d3ee'] {
+  fill: #22d3ee !important;
+}
+
+html.dark .ft-landing svg polygon[fill='rgba(34,211,238,0.11)'] {
+  fill: rgba(34, 211, 238, 0.12) !important;
+  stroke: rgba(34, 211, 238, 0.5) !important;
+}
+
+/* Dark theme TaxiingJetSteps: pitch-black stealth tarmac */
+html.dark .tjs {
+  background: #000000;
+}
+
+html.dark .tjs .s-taxi-stage,
+html.dark .tjs .s-taxi-ground {
+  background-color: #060709;
+  background-blend-mode: multiply;
+}
+
+html.dark .tjs .s-taxi-line {
+  stroke: #f4f5f7;
+  opacity: 0.9;
+}
+
+html.dark .tjs .s-taxi-light {
+  background: #22d3ee;
+  box-shadow:
+    0 0 6px 2px rgba(34, 211, 238, 0.65),
+    0 0 20px 5px rgba(34, 211, 238, 0.24);
+}
+
+html.dark .tjs .s-taxi-shade {
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.42) 40%, rgba(0, 0, 0, 0) 58%),
+    radial-gradient(120% 90% at 62% 40%, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+html.dark .tjs .s-taxi-steps h3 span {
+  color: rgba(34, 211, 238, 0.78);
 }
 
 /* --- Landing page kinetic utilities --- */

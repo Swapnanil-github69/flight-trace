@@ -238,7 +238,7 @@ export function KineticEarthCanvas({ className = '' }: KineticEarthCanvasProps) 
       if (!isLight) {
         for (const s of STARS) {
           const twinkle = prefersReducedMotion ? 1 : 0.78 + 0.22 * Math.sin(elapsedSec * 1.5 + s.x * 20);
-          ctx.fillStyle = `rgba(186, 230, 253, ${s.a * twinkle})`;
+          ctx.fillStyle = `rgba(226, 232, 240, ${s.a * twinkle})`;
           ctx.beginPath();
           ctx.arc(s.x * width, s.y * height, s.r, 0, Math.PI * 2);
           ctx.fill();
@@ -261,10 +261,10 @@ export function KineticEarthCanvas({ className = '' }: KineticEarthCanvasProps) 
         halo.addColorStop(0.75, 'rgba(186, 230, 253, 0.04)');
         halo.addColorStop(1, 'rgba(244, 247, 251, 0)');
       } else {
-        halo.addColorStop(0, 'rgba(34, 211, 238, 0.22)');
-        halo.addColorStop(0.35, 'rgba(37, 99, 235, 0.14)');
-        halo.addColorStop(0.7, 'rgba(15, 23, 42, 0.04)');
-        halo.addColorStop(1, 'rgba(3, 6, 13, 0)');
+        halo.addColorStop(0, 'rgba(34, 211, 238, 0.14)');
+        halo.addColorStop(0.38, 'rgba(255, 255, 255, 0.05)');
+        halo.addColorStop(0.72, 'rgba(17, 19, 24, 0.04)');
+        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
       }
       ctx.fillStyle = halo;
       ctx.beginPath();
@@ -273,14 +273,14 @@ export function KineticEarthCanvas({ className = '' }: KineticEarthCanvasProps) 
 
       // Subtle outer orbital calibration rings
       ctx.save();
-      ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.22)' : 'rgba(56, 189, 248, 0.14)';
+      ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.22)' : 'rgba(255, 255, 255, 0.14)';
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 8]);
       ctx.beginPath();
       ctx.arc(cx, cy, radius * 1.13, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.14)' : 'rgba(56, 189, 248, 0.08)';
+      ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.14)' : 'rgba(255, 255, 255, 0.07)';
       ctx.setLineDash([2, 14]);
       ctx.beginPath();
       ctx.arc(cx, cy, radius * 1.24, 0, Math.PI * 2);
@@ -289,20 +289,20 @@ export function KineticEarthCanvas({ className = '' }: KineticEarthCanvasProps) 
 
       // Rotating radar sweep arc around the orbital rim
       const sweepAngle = elapsedSec * 0.38;
-      ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.65)' : 'rgba(34, 211, 238, 0.55)';
+      ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.65)' : 'rgba(34, 211, 238, 0.65)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.arc(cx, cy, radius * 1.13, sweepAngle, sweepAngle + 0.55);
       ctx.stroke();
 
-      ctx.strokeStyle = isLight ? 'rgba(217, 119, 6, 0.55)' : 'rgba(245, 158, 11, 0.42)';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = isLight ? 'rgba(217, 119, 6, 0.55)' : 'rgba(255, 255, 255, 0.42)';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.arc(cx, cy, radius * 1.24, -sweepAngle * 0.7, -sweepAngle * 0.7 + 0.32);
       ctx.stroke();
       ctx.restore();
 
-      // Globe sphere base (deep midnight ocean in dark mode; crisp slate-azure in light mode)
+      // Globe sphere base (pitch black obsidian in dark mode; crisp slate-azure in light mode)
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -322,16 +322,16 @@ export function KineticEarthCanvas({ className = '' }: KineticEarthCanvasProps) 
         oceanGrad.addColorStop(0.86, '#93c5fd');
         oceanGrad.addColorStop(1, '#7dd3fc');
       } else {
-        oceanGrad.addColorStop(0, '#0f2847');
-        oceanGrad.addColorStop(0.45, '#07142a');
-        oceanGrad.addColorStop(0.82, '#040a16');
-        oceanGrad.addColorStop(1, '#02050c');
+        oceanGrad.addColorStop(0, '#181c24');
+        oceanGrad.addColorStop(0.38, '#0b0d12');
+        oceanGrad.addColorStop(0.78, '#040507');
+        oceanGrad.addColorStop(1, '#000000');
       }
       ctx.fillStyle = oceanGrad;
       ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
 
       // Graticule latitude lines
-      ctx.strokeStyle = isLight ? 'rgba(3, 105, 161, 0.14)' : 'rgba(56, 189, 248, 0.09)';
+      ctx.strokeStyle = isLight ? 'rgba(3, 105, 161, 0.14)' : 'rgba(255, 255, 255, 0.07)';
       ctx.lineWidth = 0.75;
       for (let lat = -60; lat <= 60; lat += 30) {
         ctx.beginPath();
@@ -376,9 +376,9 @@ export function KineticEarthCanvas({ className = '' }: KineticEarthCanvasProps) 
         ctx.stroke();
       }
 
-      // Continent outlines with restrained satellite-blue fill & glowing cyan coastline
-      ctx.fillStyle = isLight ? 'rgba(248, 250, 252, 0.88)' : 'rgba(19, 44, 78, 0.72)';
-      ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.5)' : 'rgba(56, 189, 248, 0.36)';
+      // Continent outlines with restrained charcoal fill & crisp silver coastline
+      ctx.fillStyle = isLight ? 'rgba(248, 250, 252, 0.88)' : 'rgba(28, 32, 41, 0.9)';
+      ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.5)' : 'rgba(255, 255, 255, 0.28)';
       ctx.lineWidth = 0.9;
       for (const poly of PRECOMPUTED_LAND) {
         ctx.beginPath();
@@ -411,16 +411,22 @@ export function KineticEarthCanvas({ className = '' }: KineticEarthCanvasProps) 
 
       // Atmospheric inner rim scatter
       const limb = ctx.createRadialGradient(cx, cy, radius * 0.74, cx, cy, radius);
-      limb.addColorStop(0, 'rgba(34, 211, 238, 0)');
-      limb.addColorStop(0.86, 'rgba(34, 211, 238, 0.08)');
-      limb.addColorStop(1, 'rgba(56, 189, 248, 0.42)');
+      if (isLight) {
+        limb.addColorStop(0, 'rgba(34, 211, 238, 0)');
+        limb.addColorStop(0.86, 'rgba(34, 211, 238, 0.08)');
+        limb.addColorStop(1, 'rgba(56, 189, 248, 0.42)');
+      } else {
+        limb.addColorStop(0, 'rgba(34, 211, 238, 0)');
+        limb.addColorStop(0.86, 'rgba(255, 255, 255, 0.06)');
+        limb.addColorStop(1, 'rgba(34, 211, 238, 0.34)');
+      }
       ctx.fillStyle = limb;
       ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
 
       ctx.restore();
 
       // Subtle crisp sphere edge
-      ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.42)' : 'rgba(56, 189, 248, 0.35)';
+      ctx.strokeStyle = isLight ? 'rgba(2, 132, 199, 0.42)' : 'rgba(255, 255, 255, 0.28)';
       ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -441,7 +447,7 @@ export function KineticEarthCanvas({ className = '' }: KineticEarthCanvasProps) 
             : hub.accent === 'lime'
               ? isLight
                 ? '101, 163, 13'
-                : '163, 230, 53'
+                : '255, 255, 255'
               : isLight
                 ? '8, 145, 178'
                 : '34, 211, 238';
@@ -480,7 +486,7 @@ export function KineticEarthCanvas({ className = '' }: KineticEarthCanvasProps) 
             : corridor.color === 'blue'
               ? isLight
                 ? '29, 78, 216'
-                : '96, 165, 250'
+                : '212, 215, 221'
               : isLight
                 ? '8, 145, 178'
                 : '34, 211, 238';

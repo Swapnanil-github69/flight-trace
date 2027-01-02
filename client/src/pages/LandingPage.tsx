@@ -15,14 +15,18 @@ import { TelemetryStory } from '@/components/landing/TelemetryStory';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { MagneticButton, ProgressButton } from '@/components/ui/motion';
 import { TaxiingJetSteps } from '@/components/ui/taxiing-jet-steps';
+import { SignInModal } from '@/components/ui/travel-connect-signin-1';
+import { useTheme } from '@/hooks/useTheme';
 
 interface LandingPageProps {
   onEnterTracker: () => Promise<void> | void;
 }
 
 export function LandingPage({ onEnterTracker }: LandingPageProps) {
+  const { theme } = useTheme();
   const [liveStatus, setLiveStatus] = useState<AircraftStatusPayload | null>(null);
   const [scrolled, setScrolled] = useState(false);
+  const [signInOpen, setSignInOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -49,7 +53,7 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
   const isLive = liveStatus?.status === 'live' && liveStatus.aircraftCount > 0;
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-clip bg-[#03060d] text-slate-100">
+    <div className="ft-landing relative min-h-screen w-full overflow-x-clip bg-[#03060d] text-slate-100">
       {/* Sticky Navigation Header */}
       <header
         className={`fixed top-0 right-0 left-0 z-40 transition-all duration-300 ${
@@ -111,6 +115,14 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
             </div>
 
             <ThemeToggle />
+
+            <button
+              type="button"
+              onClick={() => setSignInOpen(true)}
+              className="inline-flex h-8 items-center rounded-lg border border-white/15 bg-white/[0.04] px-3 text-xs font-medium text-slate-200 transition hover:border-cyan-400/50 hover:text-white"
+            >
+              Sign in
+            </button>
 
             <button
               type="button"
@@ -250,7 +262,7 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
         headingLine2Prefix="to"
         headingAccent="screen."
         runwayDesignator="27"
-        accentColor="#7dd3fc"
+        accentColor={theme === 'dark' ? '#22d3ee' : '#0284c7'}
         steps={[
           ['Explore', 'Spin the 3D globe and see real flights overhead.'],
           ['Select', 'Tap any airplane to view its path and available details.'],
@@ -326,6 +338,8 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
           </div>
         </div>
       </footer>
+
+      <SignInModal open={signInOpen} onClose={() => setSignInOpen(false)} />
     </div>
   );
 }
