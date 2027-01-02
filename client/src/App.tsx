@@ -2,9 +2,10 @@ import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Plane } from 'lucide-react';
 import { LandingPage } from '@/pages/LandingPage';
 
-const TrackingDashboard = lazy(() =>
-  import('@/pages/TrackingDashboard').then((m) => ({ default: m.TrackingDashboard })),
-);
+const loadTrackingDashboard = () =>
+  import('@/pages/TrackingDashboard').then((m) => ({ default: m.TrackingDashboard }));
+
+const TrackingDashboard = lazy(loadTrackingDashboard);
 
 type AppRoute = 'landing' | 'tracker';
 
@@ -45,23 +46,30 @@ export function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const navigate = useCallback((next: AppRoute) => {
-    const targetPath = next === 'tracker' ? '/track' : '/';
-    if (window.location.pathname !== targetPath) {
-      window.history.pushState({}, '', targetPath);
+  const handleEnterTracker = useCallback(async () => {
+    // Genuine async work: preload the lazy CesiumJS dashboard chunk before entering.
+    await loadTrackingDashboard();
+    if (window.location.pathname !== '/track') {
+      window.history.pushState({}, '', '/track');
     }
     setTransitioning(true);
     window.setTimeout(() => {
-      setRoute(next);
-      if (next === 'landing') {
-        window.scrollTo({ top: 0, behavior: 'auto' });
-      }
-      window.setTimeout(() => setTransitioning(false), 140);
-    }, 220);
+      setRoute('tracker');
+      window.setTimeout(() => setTransitioning(false), 120);
+    }, 180);
   }, []);
 
-  const handleEnterTracker = useCallback(() => navigate('tracker'), [navigate]);
-  const handleGoHome = useCallback(() => navigate('landing'), [navigate]);
+  const handleGoHome = useCallback(() => {
+    if (window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+    }
+    setTransitioning(true);
+    window.setTimeout(() => {
+      setRoute('landing');
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      window.setTimeout(() => setTransitioning(false), 120);
+    }, 180);
+  }, []);
 
   return (
     <>

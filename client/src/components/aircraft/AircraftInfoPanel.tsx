@@ -4,8 +4,6 @@ import {
   ArrowUpRight,
   Box,
   Crosshair,
-  Eye,
-  EyeOff,
   Gauge,
   Loader2,
   Navigation,
@@ -21,6 +19,12 @@ import type {
   FlightRouteInfo,
 } from '@flight-trace/shared';
 import { resolveAircraftModel } from '@/aircraft/AircraftModelRegistry';
+import {
+  GlideTabs,
+  LiquidHeartButton,
+  SkeletonHandoff,
+  SquashSwitch,
+} from '@/components/ui/motion';
 import {
   formatAltitudeDual,
   formatGroundSpeedDual,
@@ -43,6 +47,8 @@ interface AircraftInfoPanelProps {
   showTrail: boolean;
   showRoute: boolean;
   followMode: CameraFollowMode;
+  isFavorite: boolean;
+  onToggleFavorite: () => void;
   onToggleModels: () => void;
   onToggleTrail: () => void;
   onToggleRoute: () => void;
@@ -51,12 +57,12 @@ interface AircraftInfoPanelProps {
   onClose: () => void;
 }
 
-const FOLLOW_OPTIONS: Array<{ mode: CameraFollowMode; label: string }> = [
-  { mode: 'free', label: 'Free' },
-  { mode: 'top', label: 'Top' },
-  { mode: 'behind', label: 'Behind' },
-  { mode: 'side', label: 'Side' },
-  { mode: 'orbit', label: 'Orbit' },
+const FOLLOW_OPTIONS: Array<{ id: CameraFollowMode; label: string }> = [
+  { id: 'free', label: 'Free' },
+  { id: 'top', label: 'Top' },
+  { id: 'behind', label: 'Behind' },
+  { id: 'side', label: 'Side' },
+  { id: 'orbit', label: 'Orbit' },
 ];
 
 export const AircraftInfoPanel = memo(function AircraftInfoPanel({
@@ -70,6 +76,8 @@ export const AircraftInfoPanel = memo(function AircraftInfoPanel({
   showTrail,
   showRoute,
   followMode,
+  isFavorite,
+  onToggleFavorite,
   onToggleModels,
   onToggleTrail,
   onToggleRoute,
@@ -101,7 +109,7 @@ export const AircraftInfoPanel = memo(function AircraftInfoPanel({
   return (
     <aside
       aria-label="Selected aircraft telemetry"
-      className="ft-scroll pointer-events-auto absolute top-3 right-3 z-20 flex max-h-[calc(100%-6rem)] w-[min(21rem,calc(100vw-1.5rem))] flex-col gap-2.5 overflow-y-auto rounded-xl border border-blue-400/25 bg-[#060b16]/94 p-3.5 text-slate-200 shadow-[0_12px_40px_rgba(0,0,0,0.75)] backdrop-blur-xl"
+      className="ft-panel-enter ft-scroll pointer-events-auto absolute top-3 right-3 z-20 flex max-h-[calc(100%-6rem)] w-[min(21rem,calc(100vw-1.5rem))] flex-col gap-2.5 overflow-y-auto rounded-xl border border-blue-400/25 bg-[#060b16]/94 p-3.5 text-slate-200 shadow-[0_12px_40px_rgba(0,0,0,0.75)] backdrop-blur-xl"
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-2 border-b border-white/10 pb-2.5">
@@ -143,14 +151,17 @@ export const AircraftInfoPanel = memo(function AircraftInfoPanel({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close aircraft panel"
-          className="rounded-lg p-1 text-slate-400 transition hover:bg-white/10 hover:text-white"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <LiquidHeartButton active={isFavorite} onToggle={onToggleFavorite} size="md" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close aircraft panel"
+            className="rounded-lg p-1 text-slate-400 transition hover:bg-white/10 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       {/* Verified Route (Origin -> Destination) */}
@@ -166,110 +177,92 @@ export const AircraftInfoPanel = memo(function AircraftInfoPanel({
           )}
         </div>
 
-        {isLoadingRoute ? (
-          <p className="text-[11px] text-slate-400">Looking up verified route…</p>
-        ) : hasVerifiedRoute ? (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="font-mono text-sm font-semibold text-white">
-                  {route?.origin?.iata ?? route?.origin?.icao ?? '—'}
-                </div>
-                <div className="truncate text-[10px] text-slate-400">
-                  {route?.origin?.municipality ?? route?.origin?.name ?? 'Unavailable'}
-                </div>
+        <SkeletonHandoff
+          loading={isLoadingRoute}
+          skeleton={
+            <div className="space-y-1.5">
+              <div className="flex justify-between gap-4">
+                <div className="ft-shimmer h-4 w-12 rounded bg-white/[0.06]" />
+                <div className="ft-shimmer h-4 w-12 rounded bg-white/[0.06]" />
               </div>
-              <div className="shrink-0 text-amber-300/80">→</div>
-              <div className="min-w-0 text-right">
-                <div className="font-mono text-sm font-semibold text-amber-200">
-                  {route?.destination?.iata ?? route?.destination?.icao ?? '—'}
-                </div>
-                <div className="truncate text-[10px] text-slate-400">
-                  {route?.destination?.municipality ?? route?.destination?.name ?? 'Unavailable'}
-                </div>
-              </div>
+              <div className="ft-shimmer h-2.5 w-2/3 rounded bg-white/[0.05]" />
             </div>
-            {route?.airlineName && (
-              <div className="text-[10px] text-slate-300">
-                Airline: <span className="text-white">{route.airlineName}</span>
+          }
+        >
+          {hasVerifiedRoute ? (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-mono text-sm font-semibold text-white">
+                    {route?.origin?.iata ?? route?.origin?.icao ?? '—'}
+                  </div>
+                  <div className="truncate text-[10px] text-slate-400">
+                    {route?.origin?.municipality ?? route?.origin?.name ?? 'Unavailable'}
+                  </div>
+                </div>
+                <div className="shrink-0 text-amber-300/80">→</div>
+                <div className="min-w-0 text-right">
+                  <div className="font-mono text-sm font-semibold text-amber-200">
+                    {route?.destination?.iata ?? route?.destination?.icao ?? '—'}
+                  </div>
+                  <div className="truncate text-[10px] text-slate-400">
+                    {route?.destination?.municipality ?? route?.destination?.name ?? 'Unavailable'}
+                  </div>
+                </div>
               </div>
-            )}
-          </div>
-        ) : (
-          <p className="text-[10px] leading-relaxed text-slate-500">
-            Destination unavailable for this callsign. Only the observed cyan trail is shown.
-          </p>
-        )}
+              {route?.airlineName && (
+                <div className="text-[10px] text-slate-300">
+                  Airline: <span className="text-white">{route.airlineName}</span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-[10px] leading-relaxed text-slate-500">
+              Destination unavailable for this callsign. Only the observed cyan trail is shown.
+            </p>
+          )}
+        </SkeletonHandoff>
       </div>
 
-      {/* Display Toggles (3D Model, Trail, Route) */}
-      <div className="grid grid-cols-3 gap-1.5 text-[10px]">
-        <button
-          type="button"
-          onClick={onToggleModels}
-          aria-pressed={modelsEnabled}
-          className={`flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1.5 font-medium transition ${
-            modelsEnabled
-              ? 'border-sky-400/50 bg-blue-500/20 text-sky-200'
-              : 'border-white/10 bg-white/[0.02] text-slate-400 hover:bg-white/[0.06]'
-          }`}
-        >
-          {modelsEnabled ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-          <span>3D Model</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleTrail}
-          aria-pressed={showTrail}
-          className={`flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1.5 font-medium transition ${
-            showTrail
-              ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
-              : 'border-white/10 bg-white/[0.02] text-slate-400 hover:bg-white/[0.06]'
-          }`}
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
-          <span>Trail</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleRoute}
-          aria-pressed={showRoute}
-          className={`flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1.5 font-medium transition ${
-            showRoute
-              ? 'border-amber-400/50 bg-amber-500/20 text-amber-200'
-              : 'border-white/10 bg-white/[0.02] text-slate-400 hover:bg-white/[0.06]'
-          }`}
-        >
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-          <span>Route</span>
-        </button>
+      {/* Display Toggles (Squash Switch: 3D Model, Trail, Route) */}
+      <div className="space-y-1.5">
+        <SquashSwitch
+          compact
+          label="3D Aircraft Model"
+          checked={modelsEnabled}
+          onChange={onToggleModels}
+          accent="sky"
+        />
+        <SquashSwitch
+          compact
+          label="Observed Trail (Cyan)"
+          checked={showTrail}
+          onChange={onToggleTrail}
+          accent="cyan"
+        />
+        <SquashSwitch
+          compact
+          label="Verified Route (Amber)"
+          checked={showRoute}
+          onChange={onToggleRoute}
+          accent="amber"
+        />
       </div>
 
-      {/* Camera Follow Perspectives */}
+      {/* Camera Follow Perspectives (Liquid Glide Tabs) */}
       <div className="rounded-lg border border-white/10 bg-white/[0.02] p-2">
         <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
           <Video className="h-3 w-3 text-sky-400" />
           Camera Follow
         </div>
-        <div className="grid grid-cols-5 gap-1">
-          {FOLLOW_OPTIONS.map((opt) => (
-            <button
-              key={opt.mode}
-              type="button"
-              onClick={() => onChangeFollowMode(opt.mode)}
-              aria-pressed={followMode === opt.mode}
-              className={`rounded-md py-1 text-[10px] font-medium transition ${
-                followMode === opt.mode
-                  ? 'bg-blue-500/30 text-sky-200 ring-1 ring-sky-400/50'
-                  : 'bg-white/[0.03] text-slate-400 hover:bg-white/10 hover:text-white'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+        <GlideTabs
+          compact
+          ariaLabel="Camera follow mode"
+          options={FOLLOW_OPTIONS}
+          value={followMode}
+          onChange={onChangeFollowMode}
+          className="w-full"
+        />
       </div>
 
       {/* Enriched Aircraft Metadata */}
@@ -285,9 +278,16 @@ export const AircraftInfoPanel = memo(function AircraftInfoPanel({
           )}
         </div>
 
-        {isLoadingMetadata ? (
-          <p className="text-[11px] text-slate-400">Resolving aircraft type & registration…</p>
-        ) : (
+        <SkeletonHandoff
+          loading={isLoadingMetadata}
+          skeleton={
+            <div className="grid grid-cols-2 gap-2">
+              <div className="ft-shimmer col-span-2 h-4 w-4/5 rounded bg-white/[0.06]" />
+              <div className="ft-shimmer h-3 w-2/3 rounded bg-white/[0.05]" />
+              <div className="ft-shimmer h-3 w-3/4 rounded bg-white/[0.05]" />
+            </div>
+          }
+        >
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5">
             <div className="col-span-2">
               <dt className="text-[10px] text-slate-500 uppercase">Type / Model</dt>
@@ -304,7 +304,7 @@ export const AircraftInfoPanel = memo(function AircraftInfoPanel({
               </dd>
             </div>
           </dl>
-        )}
+        </SkeletonHandoff>
 
         <div className="mt-2 flex items-center justify-between border-t border-white/5 pt-1.5 text-[10px]">
           <span className="text-slate-500">3D Asset</span>

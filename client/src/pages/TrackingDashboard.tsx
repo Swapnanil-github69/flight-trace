@@ -25,6 +25,7 @@ import type { GlobeController } from '@/globe/GlobeController';
 import { useAircraftMetadata } from '@/hooks/useAircraftMetadata';
 import { useAircraftStream } from '@/hooks/useAircraftStream';
 import { useBackendHealth } from '@/hooks/useBackendHealth';
+import { useWatchlist } from '@/hooks/useWatchlist';
 import { fetchAircraftTrail, fetchFlightRoute } from '@/services/flightDataApi';
 import type { CameraPreset } from '@/types/globe';
 
@@ -62,6 +63,7 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
   const [isLoadingRoute, setIsLoadingRoute] = useState(false);
 
   const health = useBackendHealth();
+  const { favorites, toggleFavorite, removeFavorite, clearWatchlist, isFavorite } = useWatchlist();
 
   const selectedIcao24Ref = useRef<string | null>(null);
   const selectedRouteRef = useRef<FlightRouteInfo | null>(null);
@@ -447,6 +449,9 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
             diagnostics={diagnostics}
             aircraftList={aircraftList}
             selectedIcao24={selectedIcao24}
+            favorites={favorites}
+            onRemoveFavorite={removeFavorite}
+            onClearWatchlist={clearWatchlist}
             onCloseMobile={handleCloseMobileSidebar}
             onSelectLayer={handleSelectLayer}
             onSelectTerrain={handleSelectTerrain}
@@ -478,6 +483,8 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
                 showTrail={showTrail}
                 showRoute={showRoute}
                 followMode={followMode}
+                isFavorite={isFavorite(selectedAircraft.icao24)}
+                onToggleFavorite={() => toggleFavorite(selectedAircraft.icao24)}
                 onToggleModels={handleToggleModels}
                 onToggleTrail={handleToggleTrail}
                 onToggleRoute={handleToggleRoute}

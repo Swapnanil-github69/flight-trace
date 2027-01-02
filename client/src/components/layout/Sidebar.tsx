@@ -1,12 +1,12 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  Heart,
   Layers,
   MapPin,
   Mountain,
   Plane,
   Radar,
-  Search,
   X,
 } from 'lucide-react';
 import type {
@@ -15,6 +15,11 @@ import type {
   ImageryLayerId,
   TerrainMode,
 } from '@flight-trace/shared';
+import {
+  ExpandableSearch,
+  HoldConfirmButton,
+  SquashSwitch,
+} from '@/components/ui/motion';
 import { CAMERA_PRESETS } from '@/globe/cameraPresets';
 import { IMAGERY_LAYERS } from '@/globe/imageryProviders';
 import type { PipelineDiagnostics, SocketConnectionState } from '@/hooks/useAircraftStream';
@@ -33,6 +38,9 @@ interface SidebarProps {
   diagnostics: PipelineDiagnostics;
   aircraftList: AircraftState[];
   selectedIcao24: string | null;
+  favorites: string[];
+  onRemoveFavorite: (icao24: string) => void;
+  onClearWatchlist: () => void;
   onCloseMobile: () => void;
   onSelectLayer: (layerId: ImageryLayerId) => void;
   onSelectTerrain: (mode: TerrainMode) => void;
@@ -54,6 +62,9 @@ export const Sidebar = memo(function Sidebar({
   diagnostics,
   aircraftList,
   selectedIcao24,
+  favorites,
+  onRemoveFavorite,
+  onClearWatchlist,
   onCloseMobile,
   onSelectLayer,
   onSelectTerrain,
@@ -93,6 +104,15 @@ export const Sidebar = memo(function Sidebar({
         preset.label.toLowerCase().includes(query) || preset.region.toLowerCase().includes(query),
     );
   }, [regionQuery]);
+
+  const savedAircraft = useMemo(() => {
+    if (favorites.length === 0) return [];
+    const byId = new Map<string, AircraftState>();
+    for (const ac of aircraftList) {
+      byId.set(ac.icao24.toLowerCase(), ac);
+    }
+    return favorites.map((icao24) => ({ icao24, live: byId.get(icao24) ?? null }));
+  }, [aircraftList, favorites]);
 
   if (!open) return null;
 
@@ -224,34 +244,20 @@ export const Sidebar = memo(function Sidebar({
           </dl>
         </section>
 
-        {/* Live Aircraft Search */}
+        {/* Live Aircraft Search (Search Expand) */}
         <section className="flex flex-col gap-2">
           <div className="flex items-center gap-1.5 px-0.5 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
             <Plane className="h-3.5 w-3.5 text-sky-400" />
             Search Aircraft
           </div>
 
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-            <input
-              type="text"
-              value={aircraftQuery}
-              onChange={(event) => setAircraftQuery(event.target.value)}
-              placeholder="Callsign or ICAO24…"
-              aria-label="Search aircraft by callsign or ICAO24"
-              className="w-full rounded-lg border border-white/10 bg-[#04070e]/85 py-1.5 pr-7 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400/60 focus:ring-1 focus:ring-sky-400/25 focus:outline-none"
-            />
-            {aircraftQuery && (
-              <button
-                type="button"
-                onClick={() => setAircraftQuery('')}
-                aria-label="Clear aircraft search"
-                className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+          <ExpandableSearch
+            value={aircraftQuery}
+            onChange={setAircraftQuery}
+            placeholder="Callsign or ICAO24…"
+            ariaLabel="Search aircraft by callsign or ICAO24"
+            triggerLabel="Search callsign or ICAO24…"
+          />
 
           {aircraftQuery.trim().length > 0 && (
             <div className="flex max-h-48 flex-col gap-1 overflow-y-auto ft-scroll">
@@ -300,6 +306,61 @@ export const Sidebar = memo(function Sidebar({
           )}
         </section>
 
+        {/* Saved Watchlist (Liquid Heart + Hold to Confirm clear) */}
+        {savedAircraft.length > 0 && (
+          <section className="flex flex-col gap-2 rounded-xl border border-rose-400/15 bg-rose-500/[0.03] p-2.5">
+            <div className="flex items-center justify-between px-0.5 text-[11px] font-semibold tracking-wider text-rose-300 uppercase">
+              <span className="flex items-center gap-1.5">
+                <Heart className="h-3.5 w-3.5 fill-rose-400/80 text-rose-300" />
+                Watchlist
+              </span>
+              <span className="font-mono text-[10px] text-slate-400">{savedAircraft.length}</span>
+            </div>
+
+            <div className="flex max-h-36 flex-col gap-1 overflow-y-auto ft-scroll">
+              {savedAircraft.map(({ icao24, live }) => (
+                <div
+                  key={icao24}
+                  className="flex items-center justify-between gap-1 rounded-lg border border-white/5 bg-[#04070e]/70 px-2 py-1 text-xs"
+                >
+                  <button
+                    type="button"
+                    disabled={!live}
+                    onClick={() => {
+                      if (!live) return;
+                      onSelectAircraft(live);
+                      onCloseMobile();
+                    }}
+                    className="min-w-0 flex-1 text-left transition hover:text-sky-300 disabled:cursor-default disabled:opacity-55"
+                  >
+                    <div className="truncate font-mono text-[11px] text-slate-100">
+                      {live?.callsign ?? icao24.toUpperCase()}
+                    </div>
+                    <div className="font-mono text-[9.5px] text-slate-500 uppercase">
+                      {icao24} · {live ? 'LIVE' : 'OUT OF FEED'}
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRemoveFavorite(icao24)}
+                    aria-label={`Remove ${icao24} from watchlist`}
+                    className="rounded p-1 text-slate-500 transition hover:bg-white/10 hover:text-rose-300"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <HoldConfirmButton
+              label="Hold to Clear Watchlist"
+              confirmingLabel="Keep holding…"
+              completedLabel="Watchlist Cleared"
+              onConfirm={onClearWatchlist}
+            />
+          </section>
+        )}
+
         {/* Geographic View Jump */}
         <section className="flex flex-col gap-2">
           <div className="flex items-center gap-1.5 px-0.5 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
@@ -307,17 +368,13 @@ export const Sidebar = memo(function Sidebar({
             Navigate Globe
           </div>
 
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-            <input
-              type="text"
-              value={regionQuery}
-              onChange={(event) => setRegionQuery(event.target.value)}
-              placeholder="Filter regions…"
-              aria-label="Filter globe camera presets"
-              className="w-full rounded-lg border border-white/10 bg-[#04070e]/85 py-1.5 pr-3 pl-8 text-xs text-slate-100 placeholder:text-slate-500 focus:border-sky-400/60 focus:ring-1 focus:ring-sky-400/25 focus:outline-none"
-            />
-          </div>
+          <ExpandableSearch
+            value={regionQuery}
+            onChange={setRegionQuery}
+            placeholder="Filter regions…"
+            ariaLabel="Filter globe camera presets"
+            triggerLabel="Filter regions…"
+          />
 
           <div className="flex flex-col gap-1">
             {filteredPresets.length > 0 ? (
@@ -383,37 +440,23 @@ export const Sidebar = memo(function Sidebar({
           )}
         </section>
 
-        {/* Terrain Elevation */}
+        {/* Terrain Elevation (Toggle Squash) */}
         <section className="flex flex-col gap-2">
           <div className="flex items-center gap-1.5 px-0.5 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
             <Mountain className="h-3.5 w-3.5 text-sky-400" />
             Terrain
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => onSelectTerrain('ellipsoid')}
-              className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                terrainMode === 'ellipsoid'
-                  ? 'border-sky-400/60 bg-blue-500/20 text-sky-100 shadow-[0_0_12px_rgba(37,99,235,0.2)]'
-                  : 'border-white/10 bg-white/[0.02] text-slate-300 hover:border-blue-400/25 hover:bg-blue-500/[0.07]'
-              }`}
-            >
-              Ellipsoid
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectTerrain('world')}
-              className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                terrainMode === 'world'
-                  ? 'border-sky-400/60 bg-blue-500/20 text-sky-100 shadow-[0_0_12px_rgba(37,99,235,0.2)]'
-                  : 'border-white/10 bg-white/[0.02] text-slate-300 hover:border-blue-400/25 hover:bg-blue-500/[0.07]'
-              } ${!ionTokenConfigured ? 'opacity-65' : ''}`}
-            >
-              World 3D
-            </button>
-          </div>
+          <SquashSwitch
+            label="World 3D Terrain"
+            description={
+              terrainMode === 'world' ? 'Elevation & mountains active' : 'Smooth WGS84 ellipsoid'
+            }
+            checked={terrainMode === 'world'}
+            onChange={(next) => onSelectTerrain(next ? 'world' : 'ellipsoid')}
+            accent="sky"
+            disabled={!ionTokenConfigured && terrainMode !== 'world'}
+          />
 
           {!ionTokenConfigured && !terrainWarning && (
             <p className="text-[10px] leading-relaxed text-slate-500">

@@ -2,19 +2,21 @@ import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   ChevronDown,
+  Compass,
   Globe2,
   Plane,
   Radio,
-  Shield,
 } from 'lucide-react';
 import type { AircraftStatusPayload } from '@flight-trace/shared';
 import { CameraFollowPreview } from '@/components/landing/CameraFollowPreview';
 import { FleetShowcase } from '@/components/landing/FleetShowcase';
 import { KineticEarthCanvas } from '@/components/landing/KineticEarthCanvas';
 import { TelemetryStory } from '@/components/landing/TelemetryStory';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { MagneticButton, ProgressButton } from '@/components/ui/motion';
 
 interface LandingPageProps {
-  onEnterTracker: () => void;
+  onEnterTracker: () => Promise<void> | void;
 }
 
 export function LandingPage({ onEnterTracker }: LandingPageProps) {
@@ -30,7 +32,7 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
         setLiveStatus(data);
       })
       .catch(() => {
-        // Offline backend is expected in static previews; never substitute fake counts.
+        // Offline backend is expected in static previews; never show made-up counts.
       });
 
     return () => controller.abort();
@@ -47,12 +49,12 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
 
   return (
     <div className="relative min-h-screen w-full overflow-x-clip bg-[#03060d] text-slate-100">
-      {/* Sticky Minimal Command Header */}
+      {/* Sticky Navigation Header */}
       <header
         className={`fixed top-0 right-0 left-0 z-40 transition-all duration-300 ${
           scrolled
             ? 'border-b border-cyan-400/15 bg-[#030712]/88 backdrop-blur-xl'
-            : 'border-b border-transparent bg-gradient-to-b from-[#03060d]/85 to-transparent'
+            : 'ft-header-transparent border-b border-transparent bg-gradient-to-b from-[#03060d]/85 to-transparent'
         }`}
       >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 sm:px-10">
@@ -67,26 +69,32 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
               >
                 Flight Trace
               </div>
-              <div className="mt-0.5 font-mono text-[9px] tracking-[0.2em] text-slate-500 uppercase">
-                3D Aviation Intel
+              <div className="mt-0.5 text-[10px] tracking-[0.14em] text-slate-500">
+                3D Flight Explorer
               </div>
             </div>
           </a>
 
-          <nav className="hidden items-center gap-7 text-xs font-medium tracking-wide text-slate-300 md:flex">
-            <a href="#fleet" className="transition hover:text-cyan-300">
-              Fleet
+          <nav
+            aria-label="Primary navigation"
+            className="hidden items-center gap-7 text-xs font-medium tracking-wide text-slate-300 md:flex"
+          >
+            <a href="#top" className="transition hover:text-cyan-300">
+              Home
             </a>
-            <a href="#telemetry" className="transition hover:text-cyan-300">
-              Telemetry
+            <a href="#explore" className="transition hover:text-cyan-300">
+              Explore
             </a>
-            <a href="#follow" className="transition hover:text-cyan-300">
-              Follow
+            <a href="#journeys" className="transition hover:text-cyan-300">
+              Features
+            </a>
+            <a href="#about" className="transition hover:text-cyan-300">
+              About
             </a>
           </nav>
 
           <div className="flex items-center gap-3">
-            <div className="hidden items-center gap-2 rounded-full border border-white/10 bg-[#071022]/80 px-3 py-1 font-mono text-[10px] sm:flex">
+            <div className="hidden items-center gap-2 rounded-full border border-white/10 bg-[#071022]/80 px-3 py-1 text-[11px] font-medium sm:flex">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
                   isLive
@@ -96,24 +104,27 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
               />
               <span className={isLive ? 'text-lime-200' : 'text-slate-300'}>
                 {isLive
-                  ? `${liveStatus.aircraftCount.toLocaleString('en-US')} LIVE`
-                  : 'OPENSKY FEED'}
+                  ? `${liveStatus.aircraftCount.toLocaleString('en-US')} flights live`
+                  : 'Live Flights'}
               </span>
             </div>
 
+            <ThemeToggle />
+
             <button
               type="button"
-              onClick={onEnterTracker}
+              onClick={() => void onEnterTracker()}
               className="ft-btn-beam relative inline-flex items-center gap-1.5 overflow-hidden rounded-lg bg-gradient-to-r from-cyan-400 to-blue-500 px-3.5 py-2 text-xs font-semibold text-[#030914] shadow-[0_0_24px_rgba(34,211,238,0.28)] transition hover:shadow-[0_0_32px_rgba(34,211,238,0.45)]"
             >
-              Enter Flight Trace
+              <span className="hidden sm:inline">Explore Live Flights</span>
+              <span className="sm:hidden">Live Map</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
       </header>
 
-      {/* Band 1: Hero — Kinetic 3D Earth Command Entry */}
+      {/* Section 1: The World From Above */}
       <section id="top" className="relative flex min-h-screen flex-col justify-between pt-20">
         {/* Background Atmospheric Gradients */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -126,8 +137,8 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
         <div className="absolute inset-0">
           <KineticEarthCanvas />
           {/* Left editorial legibility veil */}
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#03060d] via-[#03060d]/72 to-transparent lg:via-[#03060d]/45" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#03060d] via-[#03060d]/80 to-transparent" />
+          <div className="ft-hero-veil-left pointer-events-none absolute inset-0 bg-gradient-to-r from-[#03060d] via-[#03060d]/72 to-transparent lg:via-[#03060d]/45" />
+          <div className="ft-hero-veil-bottom pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-[#03060d] via-[#03060d]/80 to-transparent" />
         </div>
 
         {/* Foreground Editorial Content */}
@@ -138,8 +149,8 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
                 <span className="ft-animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-lime-400" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-lime-400" />
               </span>
-              <span className="font-mono text-[10.5px] tracking-[0.18em] text-cyan-200 uppercase">
-                Global Aviation Command • Live 3D Globe
+              <span className="text-[11px] font-medium tracking-[0.12em] text-cyan-200 uppercase">
+                Explore the skies in 3D
               </span>
             </div>
 
@@ -147,90 +158,96 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
               className="text-5xl font-bold leading-[1.03] tracking-tight text-white sm:text-6xl lg:text-7xl"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              Track every horizon.
+              Every Flight.
               <span className="mt-1 block bg-gradient-to-r from-cyan-300 via-sky-400 to-blue-500 bg-clip-text text-transparent">
-                In real-time 3D.
+                One World.
               </span>
             </h1>
 
             <p className="mt-6 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              Flight Trace transforms live OpenSky Network ADS-B telemetry into an interactive 3D
-              Earth—with authentic aircraft silhouettes, observed flight trails, verified routes,
-              and seamless camera follow.
+              Explore aircraft around the world in a stunning 3D experience. Discover airplanes,
+              follow their journeys, and see the skies from a whole new perspective.
             </p>
 
             <div className="mt-9 flex flex-wrap items-center gap-4">
-              <button
-                type="button"
-                onClick={onEnterTracker}
-                className="ft-btn-beam group relative inline-flex items-center gap-2.5 overflow-hidden rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-blue-500 px-7 py-3.5 text-sm font-semibold text-[#020814] shadow-[0_0_36px_rgba(34,211,238,0.36)] transition duration-200 hover:scale-[1.02] hover:shadow-[0_0_48px_rgba(34,211,238,0.52)]"
-              >
-                Explore Live Air Traffic
-                <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
-              </button>
+              <MagneticButton strength={7}>
+                <ProgressButton
+                  onAction={onEnterTracker}
+                  loadingLabel="Opening Live Map…"
+                  successLabel="Ready"
+                  className="ft-btn-beam group relative inline-flex items-center gap-2.5 overflow-hidden rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-blue-500 px-7 py-3.5 text-sm font-semibold text-[#020814] shadow-[0_0_36px_rgba(34,211,238,0.36)] transition duration-200 hover:scale-[1.02] hover:shadow-[0_0_48px_rgba(34,211,238,0.52)]"
+                >
+                  Explore Live Flights
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+                </ProgressButton>
+              </MagneticButton>
 
               <a
-                href="#fleet"
+                href="#explore"
                 className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-[#060f21]/75 px-6 py-3.5 text-sm font-medium text-slate-200 backdrop-blur-md transition hover:border-cyan-400/45 hover:bg-[#0a1834] hover:text-white"
               >
-                Inspect the Systems
+                Discover Flight Trace
               </a>
             </div>
 
-            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-[10.5px] tracking-wider text-slate-400 uppercase">
+            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-400">
               <span className="flex items-center gap-1.5">
                 <Globe2 className="h-3.5 w-3.5 text-cyan-400" />
-                Drag globe to orbit
+                Drag the globe to spin it
               </span>
               <span className="flex items-center gap-1.5">
                 <Radio className="h-3.5 w-3.5 text-lime-400" />
                 {isLive
-                  ? `${liveStatus.aircraftCount.toLocaleString('en-US')} real tracks active`
-                  : 'Real ADS-B stream · zero mock traffic'}
+                  ? `${liveStatus.aircraftCount.toLocaleString('en-US')} aircraft tracked right now`
+                  : 'Real flight positions, updated as data arrives'}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Bottom Technical Spec Strip + Scroll Cue */}
+        {/* Bottom Highlights Strip + Scroll Cue */}
         <div className="relative z-10 border-t border-white/10 bg-[#030712]/70 backdrop-blur-md">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4 sm:px-10">
-            <div className="flex flex-wrap items-center gap-x-7 gap-y-2 font-mono text-[10.5px] tracking-[0.16em] text-slate-400 uppercase">
-              <span>
-                <span className="text-cyan-300">01</span> WGS-84 Terrain Globe
+            <div className="flex flex-wrap items-center gap-x-7 gap-y-2 text-xs font-medium text-slate-300">
+              <span className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
+                See flights across the globe
               </span>
-              <span>
-                <span className="text-cyan-300">02</span> OpenSky OAuth2
+              <span className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+                Recognize real aircraft shapes
               </span>
-              <span>
-                <span className="text-amber-300">03</span> GLB 3D Fleet
+              <span className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                Follow paths &amp; destinations
               </span>
-              <span>
-                <span className="text-lime-300">04</span> HexDB + ADSBdb
+              <span className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-lime-400" />
+                Explore from any angle
               </span>
             </div>
 
             <a
-              href="#fleet"
-              className="ft-animate-float hidden items-center gap-1.5 font-mono text-[10px] tracking-[0.2em] text-slate-400 uppercase transition hover:text-cyan-300 sm:inline-flex"
+              href="#explore"
+              className="ft-animate-float hidden items-center gap-1.5 text-xs font-medium text-slate-400 transition hover:text-cyan-300 sm:inline-flex"
             >
-              Scroll
+              Scroll to explore
               <ChevronDown className="h-3.5 w-3.5" />
             </a>
           </div>
         </div>
       </section>
 
-      {/* Band 2: Real-Time Tracking, Identification & 3D Fleet */}
+      {/* Section 2: Discover the Aircraft */}
       <FleetShowcase />
 
-      {/* Band 3: Flight Paths, Altitude, Speed & Heading */}
+      {/* Section 3: Follow Every Journey */}
       <TelemetryStory />
 
-      {/* Band 4: Camera Follow Perspectives & Global Hub Index */}
-      <CameraFollowPreview onLaunch={onEnterTracker} />
+      {/* Section 4: Explore the Details */}
+      <CameraFollowPreview onLaunch={() => void onEnterTracker()} />
 
-      {/* Band 5: Closing Command CTA */}
+      {/* Section 5: Final Call to Action */}
       <section className="relative overflow-hidden border-t border-cyan-400/15 px-6 py-28 sm:px-10 lg:py-36">
         {/* Atmospheric horizon rings */}
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
@@ -240,52 +257,55 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
         </div>
 
         <div className="relative mx-auto max-w-3xl text-center">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-500/10 px-3.5 py-1 font-mono text-[10.5px] tracking-[0.2em] text-amber-200 uppercase">
-            <Shield className="h-3.5 w-3.5" />
-            Operational Environment Ready
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-3.5 py-1 text-[11px] font-medium tracking-[0.14em] text-cyan-200 uppercase">
+            <Compass className="h-3.5 w-3.5" />
+            Ready for Takeoff
           </div>
 
           <h2
             className="text-4xl font-bold tracking-tight text-white sm:text-6xl"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            The sky is moving right now.
+            The Skies Are Waiting.
           </h2>
           <p className="mx-auto mt-5 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
-            Step into the 3D Earth workspace, search by callsign or ICAO24, follow live aircraft
-            across continents, and verify every coordinate with real-time diagnostics.
+            Start exploring aircraft and their journeys around the world. Click any flight to see
+            its path, available details, and view from the sky.
           </p>
 
           <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
-            <button
-              type="button"
-              onClick={onEnterTracker}
-              className="ft-btn-beam group relative inline-flex items-center gap-3 overflow-hidden rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-blue-500 px-9 py-4 text-base font-semibold text-[#020814] shadow-[0_0_44px_rgba(34,211,238,0.4)] transition duration-200 hover:scale-[1.03] hover:shadow-[0_0_64px_rgba(34,211,238,0.6)]"
-            >
-              Enter Flight Trace
-              <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />
-            </button>
+            <MagneticButton strength={8}>
+              <ProgressButton
+                onAction={onEnterTracker}
+                loadingLabel="Opening Flight Trace…"
+                successLabel="Ready"
+                className="ft-btn-beam group relative inline-flex items-center gap-3 overflow-hidden rounded-xl bg-gradient-to-r from-cyan-400 via-sky-400 to-blue-500 px-9 py-4 text-base font-semibold text-[#020814] shadow-[0_0_44px_rgba(34,211,238,0.4)] transition duration-200 hover:scale-[1.03] hover:shadow-[0_0_64px_rgba(34,211,238,0.6)]"
+              >
+                Enter Flight Trace
+                <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-1" />
+              </ProgressButton>
+            </MagneticButton>
           </div>
 
           {isLive && (
-            <div className="mt-6 font-mono text-xs text-lime-300">
-              {liveStatus.aircraftCount.toLocaleString('en-US')} active aircraft ready on the live
-              OpenSky feed
+            <div className="mt-6 text-xs font-medium text-lime-300">
+              {liveStatus.aircraftCount.toLocaleString('en-US')} aircraft currently visible on the
+              globe
             </div>
           )}
         </div>
       </section>
 
-      {/* Minimalist Footer */}
+      {/* Footer */}
       <footer className="border-t border-white/10 bg-[#02050c] px-6 py-8 sm:px-10">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 text-xs text-slate-500 sm:flex-row">
           <div className="flex items-center gap-2">
             <Plane className="h-3.5 w-3.5 text-cyan-400" />
             <span className="font-semibold text-slate-300">Flight Trace</span>
-            <span>• Real-Time 3D Aircraft Tracking Platform</span>
+            <span>• Explore the skies in 3D</span>
           </div>
-          <div className="font-mono text-[10.5px] text-slate-500">
-            Data: OpenSky Network • Cesium ion • HexDB.io • ADSBdb
+          <div className="text-[11px] text-slate-500">
+            Flight data from OpenSky Network • Maps by Cesium • Aircraft info from HexDB &amp; ADSBdb
           </div>
         </div>
       </footer>

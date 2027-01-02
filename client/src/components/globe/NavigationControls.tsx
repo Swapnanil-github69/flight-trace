@@ -1,5 +1,6 @@
 import { memo, useState } from 'react';
 import { HelpCircle, Minus, Move3D, Plus, X } from 'lucide-react';
+import { OriginMenu } from '@/components/ui/motion';
 
 interface NavigationControlsProps {
   isTilting: boolean;
@@ -23,7 +24,7 @@ export const NavigationControls = memo(function NavigationControls({
 
   return (
     <div className="relative flex flex-col items-end gap-2">
-      {showHelp && (
+      <OriginMenu open={showHelp} onClose={() => setShowHelp(false)} origin="bottom-right">
         <div className="w-64 rounded-xl border border-sky-400/20 bg-[#060b16]/94 p-3 text-[11px] text-slate-300 shadow-2xl backdrop-blur-xl">
           <div className="mb-2 flex items-center justify-between">
             <span className="font-semibold tracking-wider text-sky-300 uppercase">
@@ -65,7 +66,7 @@ export const NavigationControls = memo(function NavigationControls({
             · <kbd className="rounded bg-white/10 px-1 py-0.5 font-mono text-slate-200">R</kbd> reset
           </div>
         </div>
-      )}
+      </OriginMenu>
 
       <div
         className="flex flex-col gap-1.5 rounded-xl border border-blue-400/15 bg-[#060b16]/85 p-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.65)] backdrop-blur-xl"

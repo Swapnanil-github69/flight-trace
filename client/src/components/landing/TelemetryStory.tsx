@@ -1,54 +1,59 @@
 import { useState } from 'react';
 import { Compass, Gauge, Mountain, TrendingUp } from 'lucide-react';
+import { GlideTabs } from '@/components/ui/motion';
 import { useScrollReveal } from '@/hooks/useScrollReveal';
 
-type FlightPhaseId = 'climb' | 'cruise' | 'approach';
+type FlightPhaseId = 'takeoff' | 'cruise' | 'landing';
 
 interface PhaseProfile {
   id: FlightPhaseId;
   label: string;
   altitudeFt: number;
-  groundSpeedKts: number;
-  headingDeg: number;
+  speedKnots: number;
+  directionDeg: number;
+  directionText: string;
   verticalFpm: number;
-  pitchDeg: number;
+  statusText: string;
   progress: number;
   note: string;
 }
 
 const PHASES: readonly PhaseProfile[] = [
   {
-    id: 'climb',
-    label: 'Climb',
+    id: 'takeoff',
+    label: 'Taking Off',
     altitudeFt: 18400,
-    groundSpeedKts: 342,
-    headingDeg: 286,
+    speedKnots: 342,
+    directionDeg: 286,
+    directionText: 'Heading Northwest',
     verticalFpm: 2150,
-    pitchDeg: 6.4,
+    statusText: 'Climbing',
     progress: 0.28,
-    note: 'Positive vertical rate derived from live ADS-B telemetry.',
+    note: 'Watch an aircraft climb higher as fresh position updates come in.',
   },
   {
     id: 'cruise',
-    label: 'Cruise',
+    label: 'Cruising',
     altitudeFt: 38000,
-    groundSpeedKts: 488,
-    headingDeg: 304,
+    speedKnots: 488,
+    directionDeg: 304,
+    directionText: 'Heading Northwest',
     verticalFpm: 0,
-    pitchDeg: 0.0,
+    statusText: 'Steady flight',
     progress: 0.58,
-    note: 'Observed cyan trail separates smoothly from verified amber route.',
+    note: "Follow the dotted path behind the plane and see where it's headed when available.",
   },
   {
-    id: 'approach',
-    label: 'Approach',
+    id: 'landing',
+    label: 'Landing',
     altitudeFt: 6200,
-    groundSpeedKts: 214,
-    headingDeg: 271,
+    speedKnots: 214,
+    directionDeg: 271,
+    directionText: 'Heading West',
     verticalFpm: -1450,
-    pitchDeg: -3.2,
+    statusText: 'Descending',
     progress: 0.84,
-    note: 'Descending glide profile tracked with timestamped interpolation.',
+    note: 'See altitude and speed gradually come down as the journey nears arrival.',
   },
 ] as const;
 
@@ -75,7 +80,7 @@ export function TelemetryStory() {
 
   return (
     <section
-      id="telemetry"
+      id="journeys"
       ref={ref}
       className={`relative border-t border-cyan-400/10 bg-[#040916]/60 px-6 py-24 sm:px-10 lg:py-32 ${
         visible ? 'ft-reveal is-visible' : 'ft-reveal'
@@ -86,55 +91,42 @@ export function TelemetryStory() {
       <div className="relative mx-auto max-w-7xl">
         <div className="mb-12 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
-            <div className="mb-3 inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.22em] text-amber-300 uppercase">
+            <div className="mb-3 inline-flex items-center gap-2 text-xs font-medium tracking-[0.16em] text-amber-300 uppercase">
               <span className="h-px w-8 bg-amber-400/70" />
-              02 / Flight Paths &amp; Live Telemetry
+              Follow Every Journey
             </div>
             <h2
               className="text-3xl font-bold tracking-tight text-white sm:text-5xl"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              Observed history behind. Verified destination ahead.
+              Watch Every Journey Unfold.
             </h2>
           </div>
 
-          <div className="inline-flex rounded-xl border border-white/10 bg-[#060d1c] p-1">
-            {PHASES.map((item) => {
-              const active = item.id === phase.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setPhaseId(item.id)}
-                  className={`rounded-lg px-4 py-2 font-mono text-xs font-medium tracking-wider uppercase transition ${
-                    active
-                      ? 'bg-cyan-400/15 text-cyan-200 ring-1 ring-cyan-400/45'
-                      : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
+          <GlideTabs
+            ariaLabel="Flight stage preview"
+            options={PHASES.map((p) => ({ id: p.id, label: p.label }))}
+            value={phase.id}
+            onChange={setPhaseId}
+          />
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Corridor Visualizer */}
+          {/* Journey Path Visual */}
           <div className="relative overflow-hidden rounded-2xl border border-cyan-400/20 bg-[#050b18]/90 p-5 sm:p-6 lg:col-span-8">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-4 font-mono text-[10px] tracking-wider uppercase">
+              <div className="flex flex-wrap items-center gap-4 text-xs">
                 <span className="flex items-center gap-2 text-cyan-300">
                   <span className="h-0.5 w-6 border-t-2 border-dotted border-cyan-400" />
-                  Observed Trail (Actual)
+                  Where it has been
                 </span>
                 <span className="flex items-center gap-2 text-amber-300">
                   <span className="h-0.5 w-6 border-t-2 border-dashed border-amber-400" />
-                  Verified Route (Planned)
+                  Where it&apos;s heading (when known)
                 </span>
               </div>
-              <span className="rounded bg-white/[0.04] px-2 py-0.5 font-mono text-[9px] tracking-widest text-slate-400 ring-1 ring-white/10 uppercase">
-                Schematic Preview
+              <span className="rounded bg-white/[0.04] px-2 py-0.5 text-[10px] text-slate-400 ring-1 ring-white/10">
+                Example Preview
               </span>
             </div>
 
@@ -147,11 +139,11 @@ export function TelemetryStory() {
                   </linearGradient>
                 </defs>
 
-                {/* Altitude reference lines */}
+                {/* Altitude guide lines */}
                 {[55, 105, 155, 195].map((y, idx) => (
                   <g key={y}>
                     <line
-                      x1="40"
+                      x1="50"
                       y1={y}
                       x2="680"
                       y2={y}
@@ -159,14 +151,14 @@ export function TelemetryStory() {
                       strokeDasharray="2 6"
                     />
                     <text
-                      x="32"
+                      x="42"
                       y={y + 3}
                       textAnchor="end"
-                      fill="rgba(148,163,184,0.55)"
+                      fill="rgba(148,163,184,0.6)"
                       fontSize="9"
-                      fontFamily="JetBrains Mono, monospace"
+                      fontFamily="Inter, sans-serif"
                     >
-                      {['FL400', 'FL260', 'FL120', 'GND'][idx]}
+                      {['40k ft', '26k ft', '12k ft', 'Ground'][idx]}
                     </text>
                   </g>
                 ))}
@@ -177,7 +169,7 @@ export function TelemetryStory() {
                   fill="url(#ft-corridor-fill)"
                 />
 
-                {/* Full planned amber dashed route */}
+                {/* Dashed destination route */}
                 <path
                   d={`M ${x0} ${y0} Q ${cx} ${cy} ${x2} ${y2}`}
                   fill="none"
@@ -188,7 +180,7 @@ export function TelemetryStory() {
                   opacity="0.78"
                 />
 
-                {/* Observed cyan dotted trail clipped up to aircraft position */}
+                {/* Dotted travelled path clipped up to aircraft position */}
                 <path
                   d={`M ${x0} ${y0} Q ${cx} ${cy} ${x2} ${y2}`}
                   fill="none"
@@ -204,7 +196,7 @@ export function TelemetryStory() {
                   }}
                 />
 
-                {/* Origin & Destination pins */}
+                {/* Departure & Arrival cities */}
                 <g transform={`translate(${x0}, ${y0})`}>
                   <circle r="5" fill="#22d3ee" />
                   <circle r="11" fill="none" stroke="rgba(34,211,238,0.4)" />
@@ -213,18 +205,18 @@ export function TelemetryStory() {
                     textAnchor="middle"
                     fill="#e2e8f0"
                     fontSize="11"
-                    fontFamily="JetBrains Mono, monospace"
+                    fontFamily="Inter, sans-serif"
                   >
-                    OMDB
+                    Dubai
                   </text>
                   <text
                     y="36"
                     textAnchor="middle"
                     fill="#64748b"
-                    fontSize="8.5"
-                    fontFamily="JetBrains Mono, monospace"
+                    fontSize="9"
+                    fontFamily="Inter, sans-serif"
                   >
-                    25.25°N 55.37°E
+                    Departure
                   </text>
                 </g>
 
@@ -236,18 +228,18 @@ export function TelemetryStory() {
                     textAnchor="middle"
                     fill="#fde68a"
                     fontSize="11"
-                    fontFamily="JetBrains Mono, monospace"
+                    fontFamily="Inter, sans-serif"
                   >
-                    EGLL
+                    London
                   </text>
                   <text
                     y="36"
                     textAnchor="middle"
                     fill="#64748b"
-                    fontSize="8.5"
-                    fontFamily="JetBrains Mono, monospace"
+                    fontSize="9"
+                    fontFamily="Inter, sans-serif"
                   >
-                    51.47°N 0.45°W
+                    Destination
                   </text>
                 </g>
 
@@ -281,71 +273,72 @@ export function TelemetryStory() {
             <p className="mt-2 border-t border-white/10 pt-3 text-xs text-slate-400">
               {phase.note}{' '}
               <span className="text-slate-500">
-                When route metadata is unavailable, Flight Trace displays only the observed path.
+                If a flight&apos;s destination isn&apos;t available, you&apos;ll still see the path
+                it has already flown.
               </span>
             </p>
           </div>
 
-          {/* Flight Deck Telemetry Readouts */}
+          {/* Everyday Flight Readings */}
           <div className="flex flex-col justify-between gap-4 lg:col-span-4">
-            {/* Heading Compass Card */}
+            {/* Direction Card */}
             <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#070f20]/90 p-5">
               <div>
-                <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-widest text-slate-400 uppercase">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
                   <Compass className="h-3.5 w-3.5 text-cyan-400" />
-                  Heading / Track
+                  Direction
                 </div>
-                <div className="mt-2 font-mono text-3xl font-semibold text-white tabular-nums">
-                  {String(phase.headingDeg).padStart(3, '0')}°
+                <div className="mt-2 text-3xl font-semibold text-white tabular-nums">
+                  {String(phase.directionDeg).padStart(3, '0')}°
                 </div>
-                <div className="mt-1 font-mono text-[10px] text-cyan-300">TRUE NORTH REF</div>
+                <div className="mt-1 text-xs text-cyan-300">{phase.directionText}</div>
               </div>
               <div className="relative flex h-24 w-24 items-center justify-center rounded-full border border-cyan-400/25 bg-[#040a16]">
-                <span className="absolute top-1.5 font-mono text-[9px] text-slate-400">N</span>
-                <span className="absolute bottom-1.5 font-mono text-[9px] text-slate-500">S</span>
-                <span className="absolute right-2 font-mono text-[9px] text-slate-500">E</span>
-                <span className="absolute left-2 font-mono text-[9px] text-slate-500">W</span>
+                <span className="absolute top-1.5 text-[9px] font-medium text-slate-400">N</span>
+                <span className="absolute bottom-1.5 text-[9px] text-slate-500">S</span>
+                <span className="absolute right-2 text-[9px] text-slate-500">E</span>
+                <span className="absolute left-2 text-[9px] text-slate-500">W</span>
                 <div
                   className="h-14 w-0.5 origin-center bg-gradient-to-t from-transparent via-cyan-400 to-amber-400 transition-transform duration-500"
-                  style={{ transform: `rotate(${phase.headingDeg}deg)` }}
+                  style={{ transform: `rotate(${phase.directionDeg}deg)` }}
                 />
                 <div className="absolute h-2 w-2 rounded-full bg-white" />
               </div>
             </div>
 
-            {/* Altitude / Speed / Vertical Speed Stack */}
+            {/* Height & Speed */}
             <div className="grid grid-cols-2 gap-4">
               <div className="rounded-2xl border border-white/10 bg-[#070f20]/90 p-4">
-                <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-widest text-slate-400 uppercase">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
                   <Mountain className="h-3.5 w-3.5 text-cyan-400" />
                   Altitude
                 </div>
-                <div className="mt-2 font-mono text-xl font-semibold text-white tabular-nums">
+                <div className="mt-2 text-xl font-semibold text-white tabular-nums">
                   {phase.altitudeFt.toLocaleString('en-US')}
                 </div>
-                <div className="font-mono text-[10px] text-slate-500">FT GEOM / BARO</div>
+                <div className="text-[11px] text-slate-500">feet high</div>
               </div>
 
               <div className="rounded-2xl border border-white/10 bg-[#070f20]/90 p-4">
-                <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-widest text-slate-400 uppercase">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
                   <Gauge className="h-3.5 w-3.5 text-amber-400" />
-                  Ground Speed
+                  Speed
                 </div>
-                <div className="mt-2 font-mono text-xl font-semibold text-amber-300 tabular-nums">
-                  {phase.groundSpeedKts}
+                <div className="mt-2 text-xl font-semibold text-amber-300 tabular-nums">
+                  {phase.speedKnots}
                 </div>
-                <div className="font-mono text-[10px] text-slate-500">KNOTS GS</div>
+                <div className="text-[11px] text-slate-500">knots</div>
               </div>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-[#070f20]/90 p-4">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 font-mono text-[10px] tracking-widest text-slate-400 uppercase">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
                   <TrendingUp className="h-3.5 w-3.5 text-lime-400" />
-                  Vertical Rate
+                  Climb or Descent
                 </div>
-                <span className="font-mono text-xs font-semibold text-lime-300 tabular-nums">
-                  {phase.verticalFpm > 0 ? `+${phase.verticalFpm}` : phase.verticalFpm} ft/min
+                <span className="text-xs font-semibold text-lime-300 tabular-nums">
+                  {phase.statusText}
                 </span>
               </div>
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-800">
@@ -356,10 +349,10 @@ export function TelemetryStory() {
                   }}
                 />
               </div>
-              <div className="mt-1.5 flex justify-between font-mono text-[9px] text-slate-500">
-                <span>DESCENT</span>
-                <span>LEVEL ({phase.pitchDeg.toFixed(1)}°)</span>
-                <span>CLIMB</span>
+              <div className="mt-1.5 flex justify-between text-[10px] text-slate-500">
+                <span>Descending</span>
+                <span>Level</span>
+                <span>Climbing</span>
               </div>
             </div>
           </div>

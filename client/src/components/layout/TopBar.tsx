@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { PanelLeftClose, PanelLeftOpen, Plane, Radio, Server } from 'lucide-react';
 import type { AircraftStatusPayload } from '@flight-trace/shared';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import type { SocketConnectionState } from '@/hooks/useAircraftStream';
 import type { BackendHealthState } from '@/hooks/useBackendHealth';
 
@@ -158,6 +159,8 @@ export const TopBar = memo(function TopBar({
           <span className={`h-1.5 w-1.5 rounded-full ${apiStatusConfig.dot}`} />
           <span className={`font-medium ${apiStatusConfig.text}`}>{apiStatusConfig.label}</span>
         </div>
+
+        <ThemeToggle />
       </div>
     </header>
   );
