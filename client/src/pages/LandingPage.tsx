@@ -14,6 +14,7 @@ import { KineticEarthCanvas } from '@/components/landing/KineticEarthCanvas';
 import { TelemetryStory } from '@/components/landing/TelemetryStory';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { MagneticButton, ProgressButton } from '@/components/ui/motion';
+import { TaxiingJetSteps } from '@/components/ui/taxiing-jet-steps';
 
 interface LandingPageProps {
   onEnterTracker: () => Promise<void> | void;
@@ -240,6 +241,22 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
 
       {/* Section 2: Discover the Aircraft */}
       <FleetShowcase />
+
+      {/* Scroll-Driven How It Works: Taxiing Jet */}
+      <TaxiingJetSteps
+        id="how-it-works"
+        label="How It Works"
+        headingLine1="From sky"
+        headingLine2Prefix="to"
+        headingAccent="screen."
+        runwayDesignator="27"
+        accentColor="#7dd3fc"
+        steps={[
+          ['Explore', 'Spin the 3D globe and see real flights overhead.'],
+          ['Select', 'Tap any airplane to view its path and available details.'],
+          ['Follow', 'Ride along from above, behind, or any angle you choose.'],
+        ]}
+      />
 
       {/* Section 3: Follow Every Journey */}
       <TelemetryStory />

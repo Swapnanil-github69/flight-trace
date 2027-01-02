@@ -11,6 +11,9 @@
   },
   "dependencies": {
     "@flight-trace/shared": "0.1.0",
+    "@fontsource/figtree": "^6.0.1",
+    "@fontsource/hanken-grotesk": "^6.0.2",
+    "@fontsource/instrument-serif": "^6.0.1",
     "cesium": "^1.127.0",
     "lucide-react": "^0.484.0",
     "react": "^19.0.0",

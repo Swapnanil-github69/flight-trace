@@ -4,7 +4,7 @@ import { ThemeContext, type ThemeMode } from '@/hooks/useTheme';
 const STORAGE_KEY = 'flight-trace-theme';
 
 function readInitialTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'dark';
+  if (typeof window === 'undefined') return 'light';
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored === 'light' || stored === 'dark') {
@@ -13,7 +13,7 @@ function readInitialTheme(): ThemeMode {
   } catch {
     // Ignore storage access errors (private browsing, blocked storage).
   }
-  return 'dark';
+  return 'light';
 }
 
 function applyThemeToDocument(theme: ThemeMode): void {
