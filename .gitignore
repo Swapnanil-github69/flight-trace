@@ -26,3 +26,6 @@ Thumbs.db
 
 # Coverage
 coverage/
+
+# Generated landing page images
+client/public/images/

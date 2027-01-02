@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowUpRight, ShieldCheck } from 'lucide-react';
 import { GlideTabs } from '@/components/ui/motion';
 import { useScrollReveal } from '@/hooks/useScrollReveal';
@@ -43,12 +43,30 @@ const PERSPECTIVES: readonly PerspectiveSpec[] = [
   {
     id: 'orbit',
     label: 'Free View',
-    viewLabel: 'Rotate freely',
-    summary: 'Stay locked on a flight while spinning, tilting, and zooming to any angle you like.',
+    viewLabel: 'Drag to rotate',
+    summary: 'Stay locked on a flight while dragging, tilting, and exploring any angle around it.',
     camX: 98,
     camY: -46,
   },
 ] as const;
+
+const CENTER_X = 0;
+const CENTER_Y = 8;
+const ORBIT_RX = 118;
+const ORBIT_RY = 58;
+
+function describeAngle(deg: number): string {
+  const norm = ((Math.round(deg) % 360) + 360) % 360;
+  // Aircraft nose points right (0 deg = ahead, 90 deg = right/south in SVG, 180 = behind, 270 = left/north)
+  if (norm < 25 || norm >= 335) return 'Ahead';
+  if (norm < 70) return 'Front-right';
+  if (norm < 115) return 'Right side';
+  if (norm < 160) return 'Rear-right';
+  if (norm < 205) return 'Behind';
+  if (norm < 250) return 'Rear-left';
+  if (norm < 295) return 'Left side';
+  return 'Front-left';
+}
 
 interface CameraFollowPreviewProps {
   onLaunch: () => void;
@@ -56,8 +74,50 @@ interface CameraFollowPreviewProps {
 
 export function CameraFollowPreview({ onLaunch }: CameraFollowPreviewProps) {
   const [perspectiveId, setPerspectiveId] = useState<PerspectiveId>('behind');
+  const [freeAngleDeg, setFreeAngleDeg] = useState(-38);
+  const [isDragging, setIsDragging] = useState(false);
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const { ref, visible } = useScrollReveal<HTMLElement>();
+
   const active = PERSPECTIVES.find((p) => p.id === perspectiveId) ?? PERSPECTIVES[1]!;
+  const isFree = active.id === 'orbit';
+
+  const freeRad = (freeAngleDeg * Math.PI) / 180;
+  const camX = isFree ? CENTER_X + Math.cos(freeRad) * ORBIT_RX : active.camX;
+  const camY = isFree ? CENTER_Y + Math.sin(freeRad) * ORBIT_RY : active.camY;
+
+  // Build frustum cone triangle perpendicular to the line of sight so it always hugs the aircraft.
+  const dx = CENTER_X - camX;
+  const dy = CENTER_Y - camY;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const halfSpread = 20;
+  const f1x = CENTER_X + nx * halfSpread;
+  const f1y = CENTER_Y + ny * halfSpread;
+  const f2x = CENTER_X - nx * halfSpread;
+  const f2y = CENTER_Y - ny * halfSpread;
+
+  const normalizedAngle = ((Math.round(freeAngleDeg) % 360) + 360) % 360;
+
+  // Subtle physical tilt of the aircraft silhouette in Free View for 3D depth.
+  const tiltY = isFree ? Math.cos(freeRad) * 14 : 0;
+  const tiltX = isFree ? -Math.sin(freeRad) * 18 : 0;
+
+  const updateAngleFromPointer = (clientX: number, clientY: number) => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const relX = ((clientX - rect.left) / rect.width) * 340 - 170;
+    const relY = ((clientY - rect.top) / rect.height) * 210 - 105;
+    // Scale by ellipse aspect ratio so dragging feels circular and uniform.
+    const angle = (Math.atan2((relY - CENTER_Y) / ORBIT_RY, (relX - CENTER_X) / ORBIT_RX) * 180) / Math.PI;
+    setFreeAngleDeg(angle);
+  };
+
+  const transitionStyle = isDragging
+    ? undefined
+    : { transition: 'all 420ms cubic-bezier(0.22, 1, 0.36, 1)' };
 
   return (
     <section
@@ -114,41 +174,100 @@ export function CameraFollowPreview({ onLaunch }: CameraFollowPreviewProps) {
             <div className="relative overflow-hidden rounded-2xl border border-cyan-400/20 bg-gradient-to-br from-[#071124]/95 to-[#040813]/95 p-6">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3 text-xs">
                 <span className="font-semibold text-cyan-300">{active.label}</span>
-                <span className="text-slate-400">{active.viewLabel}</span>
+                <span className="text-slate-400 tabular-nums">
+                  {isFree
+                    ? `${describeAngle(normalizedAngle)} · ${normalizedAngle}° (drag to rotate)`
+                    : active.viewLabel}
+                </span>
               </div>
 
-              <div className="my-4 h-60 sm:h-64">
-                <svg viewBox="-170 -105 340 210" className="h-full w-full">
+              <div className="relative my-4 h-60 sm:h-64">
+                <svg
+                  ref={svgRef}
+                  viewBox="-170 -105 340 210"
+                  tabIndex={isFree ? 0 : -1}
+                  role={isFree ? 'slider' : 'img'}
+                  aria-label={
+                    isFree
+                      ? 'Interactive free view angle preview. Drag or use arrow keys to rotate around the aircraft.'
+                      : `${active.label} camera angle preview`
+                  }
+                  aria-valuemin={isFree ? 0 : undefined}
+                  aria-valuemax={isFree ? 359 : undefined}
+                  aria-valuenow={isFree ? normalizedAngle : undefined}
+                  onPointerDown={(e) => {
+                    if (!isFree) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    setIsDragging(true);
+                    updateAngleFromPointer(e.clientX, e.clientY);
+                  }}
+                  onPointerMove={(e) => {
+                    if (!isFree || !isDragging) return;
+                    updateAngleFromPointer(e.clientX, e.clientY);
+                  }}
+                  onPointerUp={(e) => {
+                    if (!isDragging) return;
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                    setIsDragging(false);
+                  }}
+                  onPointerCancel={() => setIsDragging(false)}
+                  onKeyDown={(e) => {
+                    if (!isFree) return;
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setFreeAngleDeg((deg) => deg + 10);
+                    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setFreeAngleDeg((deg) => deg - 10);
+                    }
+                  }}
+                  className={`h-full w-full select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/50 rounded-xl ${
+                    isFree ? (isDragging ? 'cursor-grabbing touch-none' : 'cursor-grab touch-none') : ''
+                  }`}
+                >
+                  {/* Orbit track */}
                   <ellipse
-                    cx="0"
-                    cy="8"
-                    rx="118"
-                    ry="58"
+                    cx={CENTER_X}
+                    cy={CENTER_Y}
+                    rx={ORBIT_RX}
+                    ry={ORBIT_RY}
                     fill="none"
-                    stroke="rgba(56,189,248,0.16)"
+                    stroke={isFree ? 'rgba(56,189,248,0.34)' : 'rgba(56,189,248,0.16)'}
+                    strokeWidth={isFree ? '1.3' : '1'}
                     strokeDasharray="4 6"
                   />
 
+                  {/* Camera frustum cone */}
                   <polygon
-                    points={`${active.camX},${active.camY} -16,0 16,18`}
+                    points={`${camX.toFixed(1)},${camY.toFixed(1)} ${f1x.toFixed(1)},${f1y.toFixed(1)} ${f2x.toFixed(1)},${f2y.toFixed(1)}`}
                     fill="rgba(34,211,238,0.11)"
                     stroke="rgba(34,211,238,0.38)"
                     strokeWidth="1"
-                    style={{ transition: 'all 420ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+                    style={transitionStyle}
                   />
 
+                  {/* Line of sight */}
                   <line
-                    x1={active.camX}
-                    y1={active.camY}
-                    x2="0"
-                    y2="8"
+                    x1={camX}
+                    y1={camY}
+                    x2={CENTER_X}
+                    y2={CENTER_Y}
                     stroke="#22d3ee"
                     strokeWidth="1.2"
                     strokeDasharray="3 4"
-                    style={{ transition: 'all 420ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+                    style={transitionStyle}
                   />
 
-                  <g transform="translate(0, 8)">
+                  {/* Aircraft silhouette with subtle responsive tilt in Free View */}
+                  <g
+                    style={{
+                      transformOrigin: `${CENTER_X}px ${CENTER_Y}px`,
+                      transform: `translate(${CENTER_X}px, ${CENTER_Y}px) perspective(600px) rotateX(${tiltX.toFixed(1)}deg) rotateY(${tiltY.toFixed(1)}deg)`,
+                      transition: isDragging
+                        ? 'transform 60ms linear'
+                        : 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                  >
                     <path
                       d="M 48 0 L 14 -6 L -6 -34 L -16 -32 L -4 -6 L -30 -5 L -40 -16 L -46 -15 L -38 0 L -46 15 L -40 16 L -30 5 L -4 6 L -16 32 L -6 34 L 14 6 Z"
                       fill="#0b1f3d"
@@ -158,14 +277,32 @@ export function CameraFollowPreview({ onLaunch }: CameraFollowPreviewProps) {
                     <circle cx="0" cy="0" r="3" fill="#facc15" />
                   </g>
 
+                  {/* Draggable camera node */}
                   <g
-                    transform={`translate(${active.camX}, ${active.camY})`}
-                    style={{ transition: 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+                    style={{
+                      transform: `translate(${camX.toFixed(1)}px, ${camY.toFixed(1)}px)`,
+                      transition: isDragging ? undefined : 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
                   >
-                    <circle r="11" fill="#061224" stroke="#f59e0b" strokeWidth="1.6" />
+                    {isFree && (
+                      <circle
+                        r={isDragging ? 20 : 17}
+                        fill="rgba(245, 158, 11, 0.14)"
+                        stroke="rgba(245, 158, 11, 0.45)"
+                        strokeWidth="1"
+                        style={{ transition: 'r 160ms ease' }}
+                      />
+                    )}
+                    <circle r="11" fill="#061224" stroke="#f59e0b" strokeWidth="1.8" />
                     <circle r="3.5" fill="#f59e0b" />
                   </g>
                 </svg>
+
+                {isFree && (
+                  <div className="pointer-events-none absolute right-2 bottom-1 rounded-md border border-white/10 bg-black/40 px-2 py-0.5 text-[10px] text-slate-300 backdrop-blur-sm">
+                    Drag anywhere to orbit
+                  </div>
+                )}
               </div>
 
               <p className="border-t border-white/10 pt-3 text-xs text-slate-400">

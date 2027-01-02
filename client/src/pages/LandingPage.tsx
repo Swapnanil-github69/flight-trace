@@ -4,7 +4,6 @@ import {
   ChevronDown,
   Compass,
   Globe2,
-  Plane,
   Radio,
 } from 'lucide-react';
 import type { AircraftStatusPayload } from '@flight-trace/shared';
@@ -64,9 +63,11 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
       >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 sm:px-10">
           <a href="#top" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400/25 to-blue-600/20 text-cyan-300 ring-1 ring-cyan-400/45 shadow-[0_0_20px_rgba(34,211,238,0.2)]">
-              <Plane className="h-4 w-4" />
-            </div>
+            <img
+              src="/images/flight-trace-mark.jpg"
+              alt="Flight Trace"
+              className="h-8 w-8 rounded-lg object-cover ring-1 ring-cyan-400/35 shadow-[0_0_20px_rgba(34,211,238,0.18)]"
+            />
             <div className="leading-none">
               <div
                 className="text-sm font-bold tracking-tight text-white"
@@ -329,7 +330,11 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
       <footer className="border-t border-white/10 bg-[#02050c] px-6 py-8 sm:px-10">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 text-xs text-slate-500 sm:flex-row">
           <div className="flex items-center gap-2">
-            <Plane className="h-3.5 w-3.5 text-cyan-400" />
+            <img
+              src="/images/flight-trace-mark.jpg"
+              alt=""
+              className="h-5 w-5 rounded object-cover ring-1 ring-white/15"
+            />
             <span className="font-semibold text-slate-300">Flight Trace</span>
             <span>• Explore the skies in 3D</span>
           </div>

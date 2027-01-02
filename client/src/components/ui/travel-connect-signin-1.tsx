@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Eye, EyeOff, Info, Plane, X } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Info, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTheme } from '@/hooks/useTheme';
 
@@ -291,14 +291,29 @@ export const SignInCard = ({ onClose, onSuccessPreview }: SignInCardProps) => {
         </button>
       )}
 
-      {/* Left side - Animated Dot Map */}
+      {/* Left side - Aviation Photography + Animated Dot Map */}
       <div
         className={cn(
           'relative hidden h-[580px] w-1/2 overflow-hidden border-r md:block',
-          isDark ? 'border-white/10 bg-[#000000]' : 'border-slate-100 bg-gradient-to-br from-sky-50 to-indigo-100',
+          isDark ? 'border-white/10 bg-[#000000]' : 'border-slate-200 bg-slate-900',
         )}
       >
-        <DotMap isDark={isDark} />
+        <img
+          src="/images/signin-panel-hero.jpg"
+          alt="High-altitude view of a jet flying above twilight clouds"
+          className="absolute inset-0 h-full w-full object-cover opacity-80"
+        />
+        <div
+          className={cn(
+            'absolute inset-0',
+            isDark
+              ? 'bg-gradient-to-b from-black/75 via-black/45 to-black/80'
+              : 'bg-gradient-to-b from-[#07152b]/70 via-[#07152b]/35 to-[#07152b]/75',
+          )}
+        />
+        <div className="pointer-events-none absolute inset-0 opacity-45">
+          <DotMap isDark />
+        </div>
 
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center p-8 text-center">
           <motion.div
@@ -307,30 +322,19 @@ export const SignInCard = ({ onClose, onSuccessPreview }: SignInCardProps) => {
             transition={{ delay: 0.15, duration: 0.45 }}
             className="mb-5"
           >
-            <div
-              style={{ color: isDark ? '#000000' : '#ffffff' }}
-              className={cn(
-                'flex h-12 w-12 items-center justify-center rounded-full shadow-lg',
-                isDark
-                  ? 'bg-white shadow-cyan-400/20'
-                  : 'bg-gradient-to-br from-sky-500 to-blue-600 shadow-sky-200',
-              )}
-            >
-              <Plane className="h-5 w-5" />
-            </div>
+            <img
+              src="/images/flight-trace-mark.jpg"
+              alt="Flight Trace"
+              className="h-14 w-14 rounded-2xl object-cover shadow-2xl ring-1 ring-white/25"
+            />
           </motion.div>
 
           <motion.h2
             initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.22, duration: 0.45 }}
-            className={cn(
-              'mb-2 text-3xl font-bold tracking-tight',
-              isDark
-                ? 'bg-gradient-to-r from-white to-cyan-300 bg-clip-text text-transparent'
-                : 'bg-gradient-to-r from-sky-600 to-blue-700 bg-clip-text text-transparent',
-            )}
-            style={{ fontFamily: 'var(--font-display)' }}
+            style={{ fontFamily: 'var(--font-display)', color: '#ffffff' }}
+            className="mb-2 text-3xl font-bold tracking-tight drop-shadow-md"
           >
             Flight Trace
           </motion.h2>
@@ -339,7 +343,8 @@ export const SignInCard = ({ onClose, onSuccessPreview }: SignInCardProps) => {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3, duration: 0.45 }}
-            className={cn('max-w-xs text-sm', isDark ? 'text-slate-400' : 'text-slate-600')}
+            style={{ color: 'rgba(226, 232, 240, 0.9)' }}
+            className="max-w-xs text-sm drop-shadow"
           >
             Sign in to save favorite flights, keep your view preferences, and explore the skies in
             3D.
@@ -360,15 +365,11 @@ export const SignInCard = ({ onClose, onSuccessPreview }: SignInCardProps) => {
           transition={{ duration: 0.35 }}
         >
           <div className="mb-5 flex items-center gap-2 md:hidden">
-            <div
-              style={{ color: isDark ? '#000000' : '#ffffff' }}
-              className={cn(
-                'flex h-8 w-8 items-center justify-center rounded-lg',
-                isDark ? 'bg-white' : 'bg-sky-500',
-              )}
-            >
-              <Plane className="h-4 w-4" />
-            </div>
+            <img
+              src="/images/flight-trace-mark.jpg"
+              alt="Flight Trace"
+              className="h-8 w-8 rounded-lg object-cover ring-1 ring-white/20"
+            />
             <span className="text-sm font-bold" style={{ fontFamily: 'var(--font-display)' }}>
               Flight Trace
             </span>

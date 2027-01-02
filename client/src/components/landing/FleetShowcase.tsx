@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Globe2, Plane, Route } from 'lucide-react';
 import { VelocityTiltCard } from '@/components/ui/motion';
 import { useScrollReveal } from '@/hooks/useScrollReveal';
 
@@ -225,19 +224,22 @@ function AircraftSilhouette({ item }: { item: AircraftShowcaseItem }) {
 
 const EXPERIENCE_PILLARS = [
   {
-    icon: Globe2,
+    image: '/images/feature-global-skies.jpg',
+    alt: 'Curved twilight horizon of Earth with glowing flight path arcs',
     title: 'See Aircraft Around the World',
     description:
       'Explore flights moving across continents as new position updates arrive. Coverage varies by region, and quieter areas are shown honestly.',
   },
   {
-    icon: Plane,
+    image: '/images/feature-aircraft-3d.jpg',
+    alt: 'Overhead dusk photograph of a sleek unbranded widebody jet above soft clouds',
     title: "Recognize the Aircraft You're Watching",
     description:
       'When aircraft details are available, Flight Trace matches flights to recognizable 3D airplanes—and uses a simple airplane shape when unknown.',
   },
   {
-    icon: Route,
+    image: '/images/feature-flight-paths.jpg',
+    alt: 'Aerial dusk view of glowing curved contrails and golden runway lights',
     title: 'Watch Flights Move Across the Globe',
     description:
       'Zoom out to see thousands of flights at once, or move closer to watch a single airplane glide smoothly along its path.',
@@ -362,19 +364,24 @@ export function FleetShowcase() {
           </div>
         </div>
 
-        {/* Three Everyday Benefits */}
+        {/* Three Everyday Benefits with Bespoke Aviation Photography */}
         <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {EXPERIENCE_PILLARS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <VelocityTiltCard
-                key={item.title}
-                maxDeg={5}
-                className="group rounded-2xl border border-white/10 bg-[#060d1c]/75 p-6 transition-colors hover:border-cyan-400/35 hover:bg-[#091329]/85"
-              >
-                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/12 text-cyan-300 ring-1 ring-cyan-400/30 transition group-hover:bg-cyan-500/20">
-                  <Icon className="h-5 w-5" />
-                </div>
+          {EXPERIENCE_PILLARS.map((item) => (
+            <VelocityTiltCard
+              key={item.title}
+              maxDeg={5}
+              className="group overflow-hidden rounded-2xl border border-white/10 bg-[#060d1c]/75 transition-colors hover:border-cyan-400/35 hover:bg-[#091329]/85"
+            >
+              <div className="relative h-44 w-full overflow-hidden border-b border-white/10">
+                <img
+                  src={item.image}
+                  alt={item.alt}
+                  loading="lazy"
+                  className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#060d1c]/80 to-transparent" />
+              </div>
+              <div className="p-6">
                 <h3
                   className="text-lg font-semibold text-white"
                   style={{ fontFamily: 'var(--font-display)' }}
@@ -382,9 +389,9 @@ export function FleetShowcase() {
                   {item.title}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-400">{item.description}</p>
-              </VelocityTiltCard>
-            );
-          })}
+              </div>
+            </VelocityTiltCard>
+          ))}
         </div>
       </div>
     </section>

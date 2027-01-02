@@ -109,9 +109,11 @@ export const TopBar = memo(function TopBar({
           title={onGoHome ? 'Return to Flight Trace overview' : undefined}
           className="flex items-center gap-2.5 text-left transition hover:opacity-90 disabled:cursor-default disabled:hover:opacity-100"
         >
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500/30 to-sky-400/15 text-sky-300 ring-1 ring-sky-400/45 shadow-[0_0_16px_rgba(56,189,248,0.18)]">
-            <Plane className="h-4 w-4" />
-          </div>
+          <img
+            src="/images/flight-trace-mark.jpg"
+            alt="Flight Trace"
+            className="h-7 w-7 rounded-lg object-cover ring-1 ring-sky-400/35 shadow-[0_0_16px_rgba(56,189,248,0.18)]"
+          />
           <div className="leading-tight">
             <div className="flex items-center gap-1.5 text-sm font-semibold tracking-tight text-white">
               Flight Trace
