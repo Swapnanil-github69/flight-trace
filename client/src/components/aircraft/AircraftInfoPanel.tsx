@@ -3,6 +3,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Box,
+  Clock,
   Crosshair,
   Gauge,
   Loader2,
@@ -35,6 +36,34 @@ import {
   formatVerticalRateDual,
 } from '@/utils/aviationFormat';
 import { formatLatitude, formatLongitude } from '@/utils/format';
+
+const EARTH_RADIUS_M = 6_371_000;
+const MIN_SPEED_FOR_ETA_MPS = 45;
+
+function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * toRad;
+  const dLon = (lon2 - lon1) * toRad;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+function formatClockLocal(epochMs: number): string {
+  return new Date(epochMs).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function formatDurationShort(durationMs: number): string {
+  const totalMinutes = Math.max(0, Math.round(durationMs / 60_000));
+  const hours = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  if (hours === 0) return `${mins}m`;
+  return `${hours}h ${mins}m`;
+}
 
 interface AircraftInfoPanelProps {
   aircraft: AircraftState;

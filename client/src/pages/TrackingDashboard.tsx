@@ -8,14 +8,10 @@ import type {
   ImageryLayerId,
   TerrainMode,
 } from '@flight-trace/shared';
-import {
-  AircraftRenderingService,
-  type MovementMonitorStats,
-} from '@/aircraft/AircraftRenderingService';
+import { AircraftRenderingService } from '@/aircraft/AircraftRenderingService';
 import { FlightRouteService } from '@/aircraft/FlightRouteService';
 import { FlightTrailService } from '@/aircraft/FlightTrailService';
 import { AircraftInfoPanel } from '@/components/aircraft/AircraftInfoPanel';
-import { MovementDebugPanel } from '@/components/aircraft/MovementDebugPanel';
 import { GlobeViewer } from '@/components/globe/GlobeViewer';
 import { NavigationControls } from '@/components/globe/NavigationControls';
 import { TelemetryBar } from '@/components/globe/TelemetryBar';
@@ -24,7 +20,6 @@ import { TopBar } from '@/components/layout/TopBar';
 import type { GlobeController } from '@/globe/GlobeController';
 import { useAircraftMetadata } from '@/hooks/useAircraftMetadata';
 import { useAircraftStream } from '@/hooks/useAircraftStream';
-import { useBackendHealth } from '@/hooks/useBackendHealth';
 import { useWatchlist } from '@/hooks/useWatchlist';
 import { fetchAircraftTrail, fetchFlightRoute } from '@/services/flightDataApi';
 import type { CameraPreset } from '@/types/globe';
@@ -62,7 +57,6 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
   const [selectedRoute, setSelectedRoute] = useState<FlightRouteInfo | null>(null);
   const [isLoadingRoute, setIsLoadingRoute] = useState(false);
 
-  const health = useBackendHealth();
   const { favorites, toggleFavorite, removeFavorite, clearWatchlist, isFavorite } = useWatchlist();
 
   const selectedIcao24Ref = useRef<string | null>(null);
@@ -108,11 +102,9 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
   }, []);
 
   const {
-    connectionState,
     feedStatus,
     diagnostics,
     aircraftList,
-    aircraftCount,
     selectedIcao24,
     selectedAircraft,
     selectAircraft,
@@ -353,19 +345,6 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
   const handleToggleModels = useCallback(() => setModelsEnabled((v) => !v), []);
   const handleToggleTrail = useCallback(() => setShowTrail((v) => !v), []);
   const handleToggleRoute = useCallback(() => setShowRoute((v) => !v), []);
-  const handleGetMonitorStats = useCallback(
-    (): MovementMonitorStats =>
-      rendererRef.current?.getMonitorStats() ?? {
-        animatingCount: 0,
-        avgBufferSize: 0,
-        clockAdvancing: false,
-        clockShouldAnimate: true,
-        selectedStatus: null,
-        selectedBufferSize: 0,
-        selectedLastTwo: [],
-      },
-    [],
-  );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -412,7 +391,7 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
   return (
     <div
       data-sidebar-open={sidebarOpen ? 'true' : 'false'}
-      className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#04070e]"
+      className="ft-tracker relative flex h-screen w-screen flex-col overflow-hidden bg-[#000000]"
     >
       <div className="absolute inset-0">
         <GlobeViewer
@@ -429,10 +408,6 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
         <TopBar
           sidebarOpen={sidebarOpen}
           onToggleSidebar={handleToggleSidebar}
-          health={health}
-          connectionState={connectionState}
-          feedStatus={feedStatus}
-          aircraftCount={aircraftCount}
           onGoHome={onGoHome}
         />
 
@@ -444,9 +419,6 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
             ionTokenConfigured={ionTokenConfigured}
             layerWarning={layerWarning}
             terrainWarning={terrainWarning}
-            connectionState={connectionState}
-            feedStatus={feedStatus}
-            diagnostics={diagnostics}
             aircraftList={aircraftList}
             selectedIcao24={selectedIcao24}
             favorites={favorites}
@@ -460,17 +432,6 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
           />
 
           <div className="relative flex-1">
-            <div className="absolute top-3 left-3 z-10">
-              <MovementDebugPanel
-                connectionState={connectionState}
-                feedStatus={feedStatus}
-                diagnostics={diagnostics}
-                aircraftCount={aircraftCount}
-                selectedAircraft={selectedAircraft}
-                getMonitorStats={handleGetMonitorStats}
-              />
-            </div>
-
             {selectedAircraft && (
               <AircraftInfoPanel
                 aircraft={selectedAircraft}

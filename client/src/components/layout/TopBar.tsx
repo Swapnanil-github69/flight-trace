@@ -1,169 +1,114 @@
-import { memo } from 'react';
-import { PanelLeftClose, PanelLeftOpen, Plane, Radio, Server } from 'lucide-react';
-import type { AircraftStatusPayload } from '@flight-trace/shared';
+import { memo, useState } from 'react';
+import { ArrowLeft, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
-import type { SocketConnectionState } from '@/hooks/useAircraftStream';
-import type { BackendHealthState } from '@/hooks/useBackendHealth';
+import { SignInModal } from '@/components/ui/travel-connect-signin-1';
+import { useTheme } from '@/hooks/useTheme';
 
 interface TopBarProps {
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
-  health: BackendHealthState;
-  connectionState: SocketConnectionState;
-  feedStatus: AircraftStatusPayload | null;
-  aircraftCount: number;
   onGoHome?: () => void;
 }
 
 export const TopBar = memo(function TopBar({
   sidebarOpen,
   onToggleSidebar,
-  health,
-  connectionState,
-  feedStatus,
-  aircraftCount,
   onGoHome,
 }: TopBarProps) {
-  const feedBadge = (() => {
-    if (connectionState === 'disconnected') {
-      return {
-        dot: 'bg-rose-400',
-        label: 'Disconnected',
-        text: 'text-rose-300',
-      };
-    }
-    if (connectionState === 'connecting' || feedStatus?.status === 'connecting') {
-      return {
-        dot: 'bg-sky-400 animate-pulse',
-        label: 'Connecting',
-        text: 'text-sky-300',
-      };
-    }
-    if (feedStatus?.status === 'live') {
-      return {
-        dot: 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.75)]',
-        label: 'Connected',
-        text: 'text-emerald-300',
-      };
-    }
-    if (feedStatus?.status === 'stale') {
-      return {
-        dot: 'bg-amber-400',
-        label: 'Stale Data',
-        text: 'text-amber-300',
-      };
-    }
-    if (feedStatus?.status === 'offline' || feedStatus?.status === 'not_configured') {
-      return {
-        dot: 'bg-amber-400',
-        label: 'Data Unavailable',
-        text: 'text-amber-300',
-      };
-    }
-    return {
-      dot: 'bg-sky-400 animate-pulse',
-      label: 'Connecting',
-      text: 'text-sky-300',
-    };
-  })();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+  const [signInOpen, setSignInOpen] = useState(false);
 
-  const apiStatusConfig = {
-    online: {
-      dot: 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]',
-      label: 'API Online',
-      text: 'text-emerald-300',
-    },
-    checking: {
-      dot: 'bg-sky-400 animate-pulse',
-      label: 'Checking',
-      text: 'text-sky-300',
-    },
-    offline: {
-      dot: 'bg-amber-400',
-      label: 'API Offline',
-      text: 'text-amber-300',
-    },
-  }[health.status];
+  const floaterClass = isDark
+    ? 'border-white/12 bg-[#000000]/92 text-slate-100 shadow-[0_10px_32px_rgba(0,0,0,0.65)]'
+    : 'border-[#d2d2d7] bg-white/92 text-[#1d1d1f] shadow-[0_8px_28px_rgba(29,29,31,0.1)]';
 
   return (
-    <header className="pointer-events-auto flex h-12 shrink-0 items-center justify-between gap-2 border-b border-blue-400/15 bg-[#050914]/92 px-3 backdrop-blur-xl">
-      <div className="flex items-center gap-2.5">
-        <button
-          type="button"
-          onClick={onToggleSidebar}
-          title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-          aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-400/20 bg-blue-500/[0.06] text-slate-300 transition hover:border-sky-400/40 hover:bg-blue-500/15 hover:text-white"
+    <>
+      <header className="pointer-events-none flex shrink-0 items-center justify-between gap-2 px-3 pt-3 sm:px-4 sm:pt-3.5">
+        {/* Left Floating Island: Sidebar Toggle + Flight Trace Brand */}
+        <div
+          className={`pointer-events-auto flex shrink-0 items-center gap-1.5 rounded-2xl border p-1.5 backdrop-blur-xl transition-colors duration-200 sm:gap-2 sm:pr-3.5 ${floaterClass}`}
         >
-          {sidebarOpen ? (
-            <PanelLeftClose className="h-4 w-4" />
-          ) : (
-            <PanelLeftOpen className="h-4 w-4" />
-          )}
-        </button>
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+            aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
+              isDark
+                ? 'bg-transparent text-slate-300 hover:bg-white/[0.08] hover:text-white'
+                : 'bg-transparent text-[#6e6e73] hover:bg-[#f5f5f7] hover:text-[#1d1d1f]'
+            }`}
+          >
+            {sidebarOpen ? (
+              <PanelLeftClose className="h-[18px] w-[18px]" />
+            ) : (
+              <PanelLeftOpen className="h-[18px] w-[18px]" />
+            )}
+          </button>
 
-        <button
-          type="button"
-          onClick={onGoHome}
-          disabled={!onGoHome}
-          title={onGoHome ? 'Return to Flight Trace overview' : undefined}
-          className="flex items-center gap-2.5 text-left transition hover:opacity-90 disabled:cursor-default disabled:hover:opacity-100"
-        >
-          <img
-            src="/images/flight-trace-mark.jpg"
-            alt="Flight Trace"
-            className="h-7 w-7 rounded-lg object-cover ring-1 ring-sky-400/35 shadow-[0_0_16px_rgba(56,189,248,0.18)]"
-          />
-          <div className="leading-tight">
-            <div className="flex items-center gap-1.5 text-sm font-semibold tracking-tight text-white">
+          <button
+            type="button"
+            onClick={onGoHome}
+            disabled={!onGoHome}
+            title={onGoHome ? 'Return to Flight Trace home' : undefined}
+            className="flex shrink-0 items-center gap-2 pr-1 text-left transition hover:opacity-90 disabled:cursor-default disabled:hover:opacity-100 sm:gap-2.5 sm:pr-0"
+          >
+            <img
+              src="/images/flight-trace-mark.jpg"
+              alt="Flight Trace"
+              className="h-8 w-8 rounded-xl object-cover"
+            />
+            <span
+              className={`whitespace-nowrap text-[15px] font-bold tracking-tight sm:text-[16px] ${
+                isDark ? 'text-white' : 'text-[#1d1d1f]'
+              }`}
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
               Flight Trace
-              <span className="hidden rounded bg-blue-500/15 px-1.5 py-0.5 font-mono text-[9px] font-medium tracking-wider text-sky-300 ring-1 ring-sky-400/30 sm:inline">
-                LIVE 3D
-              </span>
-            </div>
-            <div className="hidden text-[10px] tracking-[0.16em] text-slate-500 uppercase sm:block">
-              Aviation Intelligence
-            </div>
-          </div>
-        </button>
-      </div>
-
-      <div className="flex items-center gap-2">
-        <div
-          className="hidden items-center gap-1.5 rounded-full border border-blue-400/20 bg-blue-500/[0.06] px-2.5 py-1 text-[11px] sm:flex"
-          title="Currently tracked aircraft from live OpenSky feed"
-        >
-          <Plane className="h-3 w-3 text-sky-400" />
-          <span className="font-mono font-semibold text-white tabular-nums">
-            {aircraftCount.toLocaleString('en-US')}
-          </span>
-          <span className="hidden text-slate-400 lg:inline">tracked</span>
+            </span>
+          </button>
         </div>
 
+        {/* Right Floating Island: Theme Toggle + Sign in + Back to Home */}
         <div
-          className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px]"
-          title={feedStatus?.message ?? 'Socket.IO real-time telemetry feed'}
+          className={`pointer-events-auto flex shrink-0 items-center gap-1 rounded-2xl border p-1.5 backdrop-blur-xl transition-colors duration-200 sm:gap-2 ${floaterClass}`}
         >
-          <Radio className="h-3.5 w-3.5 text-sky-400/70" />
-          <span className={`h-1.5 w-1.5 rounded-full ${feedBadge.dot}`} />
-          <span className={`font-medium ${feedBadge.text}`}>{feedBadge.label}</span>
-        </div>
+          <ThemeToggle className="rounded-xl" />
 
-        <div
-          className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[11px] md:flex"
-          title={
-            health.status === 'online' && health.data
-              ? `Server v${health.data.version} • Uptime ${health.data.uptimeSeconds}s`
-              : (health.error ?? 'Checking backend health endpoint')
-          }
-        >
-          <Server className="h-3 w-3 text-slate-400" />
-          <span className={`h-1.5 w-1.5 rounded-full ${apiStatusConfig.dot}`} />
-          <span className={`font-medium ${apiStatusConfig.text}`}>{apiStatusConfig.label}</span>
-        </div>
+          <button
+            type="button"
+            onClick={() => setSignInOpen(true)}
+            className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-xl bg-transparent px-2 text-xs font-medium transition sm:px-3 sm:text-sm ${
+              isDark
+                ? 'text-slate-200 hover:bg-white/[0.08] hover:text-white'
+                : 'text-[#6e6e73] hover:bg-[#f5f5f7] hover:text-[#1d1d1f]'
+            }`}
+          >
+            Sign in
+          </button>
 
-        <ThemeToggle />
-      </div>
-    </header>
+          {onGoHome && (
+            <button
+              type="button"
+              onClick={onGoHome}
+              style={{ color: isDark ? '#000000' : '#ffffff' }}
+              className={`relative inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-semibold transition sm:px-3.5 sm:text-sm ${
+                isDark
+                  ? 'bg-white shadow-[0_0_20px_rgba(255,255,255,0.12)] hover:bg-slate-200'
+                  : 'bg-[#0071e3] shadow-[0_4px_14px_rgba(0,113,227,0.22)] hover:bg-[#0066cc]'
+              }`}
+            >
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden sm:inline">Back to Home</span>
+              <span className="sm:hidden">Home</span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      <SignInModal open={signInOpen} onClose={() => setSignInOpen(false)} />
+    </>
   );
 });

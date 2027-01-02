@@ -1,17 +1,15 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import {
-  AlertCircle,
   Heart,
   Layers,
   MapPin,
   Mountain,
   Plane,
-  Radar,
+  Sparkles,
   X,
 } from 'lucide-react';
 import type {
   AircraftState,
-  AircraftStatusPayload,
   ImageryLayerId,
   TerrainMode,
 } from '@flight-trace/shared';
@@ -22,9 +20,8 @@ import {
 } from '@/components/ui/motion';
 import { CAMERA_PRESETS } from '@/globe/cameraPresets';
 import { IMAGERY_LAYERS } from '@/globe/imageryProviders';
-import type { PipelineDiagnostics, SocketConnectionState } from '@/hooks/useAircraftStream';
 import type { CameraPreset } from '@/types/globe';
-import { formatAltitudeFeetShort, formatRelativeTime } from '@/utils/aviationFormat';
+import { formatAltitudeFeetShort, formatSpeedKnots } from '@/utils/aviationFormat';
 
 interface SidebarProps {
   open: boolean;
@@ -33,9 +30,6 @@ interface SidebarProps {
   ionTokenConfigured: boolean;
   layerWarning: string | null;
   terrainWarning: string | null;
-  connectionState: SocketConnectionState;
-  feedStatus: AircraftStatusPayload | null;
-  diagnostics: PipelineDiagnostics;
   aircraftList: AircraftState[];
   selectedIcao24: string | null;
   favorites: string[];
@@ -49,6 +43,7 @@ interface SidebarProps {
 }
 
 const MAX_SEARCH_RESULTS = 20;
+const VISIBLE_PRESETS = CAMERA_PRESETS.filter((preset) => preset.id !== 'global');
 
 export const Sidebar = memo(function Sidebar({
   open,
@@ -57,9 +52,6 @@ export const Sidebar = memo(function Sidebar({
   ionTokenConfigured,
   layerWarning,
   terrainWarning,
-  connectionState,
-  feedStatus,
-  diagnostics,
   aircraftList,
   selectedIcao24,
   favorites,
@@ -73,12 +65,6 @@ export const Sidebar = memo(function Sidebar({
 }: SidebarProps) {
   const [aircraftQuery, setAircraftQuery] = useState('');
   const [regionQuery, setRegionQuery] = useState('');
-  const [nowMs, setNowMs] = useState(() => Date.now());
-
-  useEffect(() => {
-    const id = window.setInterval(() => setNowMs(Date.now()), 5_000);
-    return () => window.clearInterval(id);
-  }, []);
 
   const matchingAircraft = useMemo(() => {
     const query = aircraftQuery.trim().toLowerCase();
@@ -98,12 +84,66 @@ export const Sidebar = memo(function Sidebar({
 
   const filteredPresets = useMemo(() => {
     const query = regionQuery.trim().toLowerCase();
-    if (!query) return CAMERA_PRESETS;
-    return CAMERA_PRESETS.filter(
+    if (!query) return VISIBLE_PRESETS;
+    return VISIBLE_PRESETS.filter(
       (preset) =>
         preset.label.toLowerCase().includes(query) || preset.region.toLowerCase().includes(query),
     );
   }, [regionQuery]);
+
+  // Live deterministic briefing derived strictly from actual received aircraft telemetry.
+  const aiOverview = useMemo(() => {
+    if (aircraftList.length === 0) return null;
+    let airborne = 0;
+    let onGround = 0;
+    let highest: AircraftState | null = null;
+    let highestAlt = -1;
+    let fastest: AircraftState | null = null;
+    let fastestSpeed = -1;
+    const countryCounts = new Map<string, number>();
+
+    for (const ac of aircraftList) {
+      if (ac.onGround) {
+        onGround++;
+      } else {
+        airborne++;
+      }
+      if (ac.originCountry) {
+        countryCounts.set(ac.originCountry, (countryCounts.get(ac.originCountry) ?? 0) + 1);
+      }
+      const alt = ac.geometricAltitudeMeters ?? ac.barometricAltitudeMeters ?? -1;
+      if (!ac.onGround && alt > highestAlt && alt < 65_000) {
+        highestAlt = alt;
+        highest = ac;
+      }
+      const spd = ac.groundSpeedMps ?? -1;
+      if (!ac.onGround && spd > fastestSpeed && spd < 450) {
+        fastestSpeed = spd;
+        fastest = ac;
+      }
+    }
+
+    let topCountry: string | null = null;
+    let topCountryCount = 0;
+    for (const [country, count] of countryCounts) {
+      if (count > topCountryCount) {
+        topCountry = country;
+        topCountryCount = count;
+      }
+    }
+
+    return {
+      airborne,
+      onGround,
+      countryCount: countryCounts.size,
+      topCountry,
+      topCountryCount,
+      highest,
+      highestAlt,
+      fastest,
+      fastestSpeed,
+    };
+  }, [aircraftList]);
 
   const savedAircraft = useMemo(() => {
     if (favorites.length === 0) return [];
@@ -116,17 +156,6 @@ export const Sidebar = memo(function Sidebar({
 
   if (!open) return null;
 
-  const isStale = Boolean(feedStatus?.isStale);
-  const statusPill = (() => {
-    if (connectionState === 'disconnected') return { label: 'OFFLINE', cls: 'text-rose-300 bg-rose-500/15 ring-rose-400/30' };
-    if (feedStatus?.status === 'live') return { label: 'LIVE', cls: 'text-emerald-300 bg-emerald-500/15 ring-emerald-400/30' };
-    if (feedStatus?.status === 'stale') return { label: 'STALE', cls: 'text-amber-300 bg-amber-500/15 ring-amber-400/30' };
-    if (feedStatus?.status === 'offline' || feedStatus?.status === 'not_configured') {
-      return { label: 'UNAVAILABLE', cls: 'text-amber-300 bg-amber-500/15 ring-amber-400/30' };
-    }
-    return { label: 'SYNCING', cls: 'text-sky-300 bg-blue-500/15 ring-sky-400/25' };
-  })();
-
   return (
     <>
       {/* Mobile backdrop for overlay drawer */}
@@ -137,7 +166,7 @@ export const Sidebar = memo(function Sidebar({
         className="pointer-events-auto absolute inset-0 z-10 bg-black/55 backdrop-blur-[2px] md:hidden"
       />
 
-      <aside className="ft-scroll pointer-events-auto absolute inset-y-0 left-0 z-20 flex h-full w-72 shrink-0 flex-col gap-4 overflow-y-auto border-r border-blue-400/15 bg-[#060b16]/92 p-3.5 text-slate-200 shadow-2xl backdrop-blur-xl md:relative md:z-auto md:shadow-none">
+      <aside className="ft-scroll pointer-events-auto absolute inset-y-0 left-0 z-20 flex h-full w-72 shrink-0 flex-col gap-4 overflow-y-auto border-r border-blue-400/15 bg-[#060b16]/92 p-3.5 text-slate-200 shadow-2xl backdrop-blur-xl md:relative md:z-auto md:my-3 md:ml-4 md:h-[calc(100%-1.5rem)] md:rounded-2xl md:border md:shadow-[0_12px_36px_rgba(0,0,0,0.42)]">
         {/* Mobile drawer header */}
         <div className="flex items-center justify-between md:hidden">
           <span className="text-[11px] font-semibold tracking-widest text-sky-300 uppercase">
@@ -153,95 +182,92 @@ export const Sidebar = memo(function Sidebar({
           </button>
         </div>
 
-        {/* Live Data Feed Status */}
+        {/* AI Overview (derived strictly from live telemetry) */}
         <section className="rounded-xl border border-blue-400/15 bg-gradient-to-b from-blue-500/[0.06] to-transparent p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-semibold text-white">
-              <Radar className="h-3.5 w-3.5 text-sky-400" />
-              Live Traffic Feed
-            </div>
-            <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] ring-1 ${statusPill.cls}`}>
-              {statusPill.label}
-            </span>
+          <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-white">
+            <Sparkles className="h-3.5 w-3.5 text-sky-400" />
+            AI Overview
           </div>
 
-          <div className="grid grid-cols-2 gap-2 text-[11px]">
-            <div className="rounded-lg border border-white/5 bg-[#04070e]/75 p-2">
-              <div className="text-slate-500">Tracked</div>
-              <div className="mt-0.5 font-mono text-base font-semibold tabular-nums text-white">
-                {aircraftList.length.toLocaleString('en-US')}
+          {aiOverview ? (
+            <div className="space-y-2.5">
+              <p className="text-[11px] leading-relaxed text-slate-300">
+                Currently tracking{' '}
+                <span className="font-semibold text-white tabular-nums">
+                  {aiOverview.airborne.toLocaleString('en-US')}
+                </span>{' '}
+                airborne and{' '}
+                <span className="font-semibold text-white tabular-nums">
+                  {aiOverview.onGround.toLocaleString('en-US')}
+                </span>{' '}
+                on-ground aircraft across{' '}
+                <span className="font-semibold text-white tabular-nums">
+                  {aiOverview.countryCount}
+                </span>{' '}
+                regions
+                {aiOverview.topCountry ? (
+                  <>
+                    . Most active:{' '}
+                    <span className="font-medium text-sky-300">{aiOverview.topCountry}</span> (
+                    <span className="tabular-nums">
+                      {aiOverview.topCountryCount.toLocaleString('en-US')}
+                    </span>
+                    ).
+                  </>
+                ) : (
+                  '.'
+                )}
+              </p>
+
+              <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+                {aiOverview.highest && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectAircraft(aiOverview.highest!);
+                      onCloseMobile();
+                    }}
+                    className="rounded-lg border border-white/10 bg-[#04070e]/75 p-2 text-left transition hover:border-sky-400/40 hover:bg-blue-500/10"
+                  >
+                    <div className="text-[9.5px] text-slate-500 uppercase">Highest</div>
+                    <div className="mt-0.5 truncate font-mono font-semibold text-white">
+                      {aiOverview.highest.callsign ?? aiOverview.highest.icao24.toUpperCase()}
+                    </div>
+                    <div className="mt-0.5 font-mono text-sky-300 tabular-nums">
+                      {formatAltitudeFeetShort(aiOverview.highestAlt)}
+                    </div>
+                  </button>
+                )}
+
+                {aiOverview.fastest && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectAircraft(aiOverview.fastest!);
+                      onCloseMobile();
+                    }}
+                    className="rounded-lg border border-white/10 bg-[#04070e]/75 p-2 text-left transition hover:border-amber-400/40 hover:bg-amber-500/10"
+                  >
+                    <div className="text-[9.5px] text-slate-500 uppercase">Fastest</div>
+                    <div className="mt-0.5 truncate font-mono font-semibold text-white">
+                      {aiOverview.fastest.callsign ?? aiOverview.fastest.icao24.toUpperCase()}
+                    </div>
+                    <div className="mt-0.5 font-mono text-amber-300 tabular-nums">
+                      {formatSpeedKnots(aiOverview.fastestSpeed)}
+                    </div>
+                  </button>
+                )}
               </div>
-            </div>
-            <div className="rounded-lg border border-white/5 bg-[#04070e]/75 p-2">
-              <div className="text-slate-500">Last Update</div>
-              <div className="mt-1 font-mono text-[11px] text-slate-300">
-                {formatRelativeTime(feedStatus?.lastUpdatedMs ?? null, nowMs)}
-              </div>
-            </div>
-          </div>
 
-          <p className="mt-2.5 text-[11px] leading-relaxed text-slate-400">
-            {feedStatus?.message ?? 'Connecting to Flight Trace live telemetry stream…'}
-          </p>
-
-          {feedStatus && (
-            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-500">
-              <span>
-                Mode:{' '}
-                <span className="text-slate-300 uppercase">
-                  {feedStatus.authMode === 'oauth2'
-                    ? 'OAuth2'
-                    : feedStatus.authMode === 'anonymous'
-                      ? 'Anonymous'
-                      : 'None'}
-                </span>
-              </span>
-              {feedStatus.rateLimitRemaining !== null && (
-                <span className="font-mono">
-                  Credits: <span className="text-slate-300">{feedStatus.rateLimitRemaining}</span>
-                </span>
-              )}
+              <p className="text-[9.5px] text-slate-500">
+                Summary generated live from observed OpenSky positions.
+              </p>
             </div>
+          ) : (
+            <p className="text-[11px] leading-relaxed text-slate-400">
+              Waiting for live aircraft telemetry to generate an airspace overview…
+            </p>
           )}
-
-          {isStale && (
-            <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[10px] text-amber-200">
-              <AlertCircle className="mt-0.5 h-3 w-3 shrink-0 text-amber-400" />
-              <span>Showing last cached snapshot. Live refresh will resume automatically.</span>
-            </div>
-          )}
-
-          {/* Compact Pipeline Diagnostics */}
-          <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 border-t border-white/5 pt-2 font-mono text-[10px] text-slate-400">
-            <div>
-              <dt className="text-slate-500">Poll</dt>
-              <dd className="text-slate-200">{Math.round(diagnostics.pollIntervalMs / 1000)}s</dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">Moved</dt>
-              <dd className="text-sky-300">
-                {diagnostics.lastChangedCoordinatesCount.toLocaleString('en-US')}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">Received</dt>
-              <dd className="text-slate-200">
-                {diagnostics.lastReceivedCount.toLocaleString('en-US')}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">Stale (&gt;2m)</dt>
-              <dd className={diagnostics.staleAircraftCount > 0 ? 'text-amber-300' : 'text-slate-200'}>
-                {diagnostics.staleAircraftCount.toLocaleString('en-US')}
-              </dd>
-            </div>
-            <div className="col-span-2 flex justify-between text-[9px] text-slate-500">
-              <span>UI Update</span>
-              <span className="text-slate-300">
-                {formatRelativeTime(diagnostics.lastFrontendUpdateMs, nowMs)}
-              </span>
-            </div>
-          </dl>
         </section>
 
         {/* Live Aircraft Search (Search Expand) */}

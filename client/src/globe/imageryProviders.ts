@@ -12,19 +12,15 @@ import type { ImageryLayerId } from '@flight-trace/shared';
 import type { ImageryLayerDefinition } from '@/types/globe';
 
 /**
- * Imagery provider catalog.
- * - `ion-world` (Cesium World Imagery, Asset 2) requires `VITE_CESIUM_ION_TOKEN`.
- * - Esri, CARTO, OpenStreetMap, and Offline NaturalEarthII do not require a Cesium ion token.
+ * Imagery provider catalog exposed in the layer switcher:
+ * - `satellite` (Esri World Imagery)
+ * - `dark` (Esri Dark Gray Canvas + borders reference overlay)
+ * - `street` (OpenStreetMap)
+ *
+ * `ion-world` and `offline` remain supported internally by `createImageryProvider`
+ * for error fallback only.
  */
 export const IMAGERY_LAYERS: ImageryLayerDefinition[] = [
-  {
-    id: 'ion-world',
-    label: 'Cesium World',
-    description: 'Cesium ion Aerial',
-    attribution: 'Cesium ion World Imagery (Bing Maps Aerial) — attribution rendered by CesiumJS',
-    requiresNetwork: true,
-    requiresIonToken: true,
-  },
   {
     id: 'satellite',
     label: 'Satellite',
@@ -35,8 +31,8 @@ export const IMAGERY_LAYERS: ImageryLayerDefinition[] = [
   {
     id: 'dark',
     label: 'Dark Radar',
-    description: 'Dark-graded satellite imagery',
-    attribution: 'Tiles © Esri / Cesium ion — Source: Esri, Maxar, Earthstar Geographics',
+    description: 'Dark map with country borders',
+    attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',
     requiresNetwork: true,
   },
   {
@@ -46,22 +42,25 @@ export const IMAGERY_LAYERS: ImageryLayerDefinition[] = [
     attribution: '© OpenStreetMap contributors',
     requiresNetwork: true,
   },
-  {
-    id: 'offline',
-    label: 'Offline Atlas',
-    description: 'Bundled NaturalEarthII',
-    attribution: 'Natural Earth II (bundled locally with CesiumJS)',
-    requiresNetwork: false,
-  },
 ];
 
 export function getImageryLayerDefinition(id: ImageryLayerId): ImageryLayerDefinition {
-  return IMAGERY_LAYERS.find((layer) => layer.id === id) ?? IMAGERY_LAYERS[1]!;
+  return IMAGERY_LAYERS.find((layer) => layer.id === id) ?? IMAGERY_LAYERS[0]!;
+}
+
+export async function createDarkRadarReferenceProvider(): Promise<ImageryProvider> {
+  return ArcGisMapServerImageryProvider.fromUrl(
+    'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer',
+    {
+      credit: new Credit(
+        'Borders & Labels © <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a>',
+      ),
+    },
+  );
 }
 
 export async function createImageryProvider(
   id: ImageryLayerId,
-  hasIonToken = false,
 ): Promise<ImageryProvider> {
   switch (id) {
     case 'ion-world':
@@ -80,18 +79,11 @@ export async function createImageryProvider(
       );
 
     case 'dark':
-      // Use real photorealistic satellite imagery (color-graded darker by GlobeController)
-      // instead of the flat stylized Dark Gray Canvas map.
-      if (hasIonToken) {
-        return createWorldImageryAsync({
-          style: IonWorldImageryStyle.AERIAL,
-        });
-      }
       return ArcGisMapServerImageryProvider.fromUrl(
-        'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer',
+        'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer',
         {
           credit: new Credit(
-            'Tiles © <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> — Source: Esri, Maxar, Earthstar Geographics',
+            'Tiles © <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> — Esri, HERE, Garmin, © OpenStreetMap contributors',
           ),
         },
       );

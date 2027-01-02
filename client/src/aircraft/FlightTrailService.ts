@@ -111,15 +111,38 @@ export class FlightTrailService {
     }
 
     for (const seg of segments) {
-      const positions = seg.map((p) => Cartesian3.fromDegrees(p.lon, p.lat, p.altMeters));
+      const positions: Cartesian3[] = [];
+      for (let i = 0; i < seg.length; i++) {
+        const curr = seg[i]!;
+        const currAlt = Math.max(curr.altMeters, 400);
+        if (i > 0) {
+          const prev = seg[i - 1]!;
+          const prevAlt = Math.max(prev.altMeters, 400);
+          // Subdivide longer chords so the trail follows Earth's curvature above terrain.
+          const span = Math.hypot(curr.lat - prev.lat, curr.lon - prev.lon);
+          const extraSteps = span > 0.6 ? Math.min(8, Math.ceil(span / 0.45)) : 0;
+          for (let s = 1; s < extraSteps; s++) {
+            const f = s / extraSteps;
+            positions.push(
+              Cartesian3.fromDegrees(
+                prev.lon + (curr.lon - prev.lon) * f,
+                prev.lat + (curr.lat - prev.lat) * f,
+                prevAlt + (currAlt - prevAlt) * f,
+              ),
+            );
+          }
+        }
+        positions.push(Cartesian3.fromDegrees(curr.lon, curr.lat, currAlt));
+      }
+
       this.polylines.add({
         positions,
-        width: 3,
+        width: 3.5,
         material: Material.fromType('PolylineDash', {
           color: COLOR_TRAIL,
           gapColor: Color.TRANSPARENT,
-          dashLength: 14,
-          dashPattern: 0x0f0f,
+          dashLength: 20,
+          dashPattern: 0xf800,
         }),
       });
     }

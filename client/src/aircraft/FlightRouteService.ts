@@ -15,9 +15,9 @@ import {
 import type { AirportInfo, FlightRouteInfo } from '@flight-trace/shared';
 
 const COLOR_DESTINATION = Color.fromCssColorString('#f59e0b');
-const COLOR_ORIGIN = Color.fromCssColorString('#94a3b8');
-const COLOR_ROUTE_REMAINING = Color.fromCssColorString('#f59e0b');
-const COLOR_ROUTE_ORIGIN_LEG = Color.fromCssColorString('rgba(245, 158, 11, 0.32)');
+const COLOR_ORIGIN = Color.fromCssColorString('#cbd5e1');
+const COLOR_ROUTE_REMAINING = Color.fromCssColorString('#fbbf24');
+const COLOR_ROUTE_ORIGIN_LEG = Color.fromCssColorString('rgba(251, 191, 36, 0.68)');
 
 function sampleGeodesic(
   fromLat: number,
@@ -26,17 +26,21 @@ function sampleGeodesic(
   toLat: number,
   toLon: number,
   toAlt: number,
-  steps = 48,
+  steps = 64,
 ): Cartesian3[] {
-  const start = Cartographic.fromDegrees(fromLon, fromLat, fromAlt);
-  const end = Cartographic.fromDegrees(toLon, toLat, toAlt);
+  const safeFromAlt = Math.max(fromAlt, 900);
+  const safeToAlt = Math.max(toAlt, 900);
+  const start = Cartographic.fromDegrees(fromLon, fromLat, safeFromAlt);
+  const end = Cartographic.fromDegrees(toLon, toLat, safeToAlt);
   const geodesic = new EllipsoidGeodesic(start, end);
+  // Subtle elevation arch keeps long-haul routes cleanly above terrain at all zoom levels.
+  const archMeters = Math.min(24_000, Math.max(2_500, geodesic.surfaceDistance * 0.008));
   const positions: Cartesian3[] = [];
 
   for (let i = 0; i <= steps; i++) {
     const f = i / steps;
     const pt = geodesic.interpolateUsingFraction(f);
-    const alt = fromAlt + (toAlt - fromAlt) * f;
+    const alt = safeFromAlt + (safeToAlt - safeFromAlt) * f + Math.sin(f * Math.PI) * archMeters;
     positions.push(Cartesian3.fromRadians(pt.longitude, pt.latitude, alt));
   }
   return positions;
@@ -133,17 +137,18 @@ export class FlightRouteService {
           positions: sampleGeodesic(
             route.origin.latitude,
             route.origin.longitude,
-            200,
+            900,
             aircraftLat,
             aircraftLon,
             aircraftAlt,
-            32,
+            48,
           ),
-          width: 2,
+          width: 2.5,
           material: Material.fromType('PolylineDash', {
             color: COLOR_ROUTE_ORIGIN_LEG,
             gapColor: Color.TRANSPARENT,
-            dashLength: 12,
+            dashLength: 20,
+            dashPattern: 0xff00,
           }),
         });
       }
@@ -164,14 +169,15 @@ export class FlightRouteService {
             aircraftAlt,
             route.destination.latitude,
             route.destination.longitude,
-            200,
-            48,
+            900,
+            64,
           ),
-          width: 2.5,
+          width: 3,
           material: Material.fromType('PolylineDash', {
             color: COLOR_ROUTE_REMAINING,
             gapColor: Color.TRANSPARENT,
-            dashLength: 16,
+            dashLength: 22,
+            dashPattern: 0xff00,
           }),
         });
       }

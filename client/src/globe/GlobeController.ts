@@ -25,7 +25,10 @@ import {
 import type { CameraTelemetry, ImageryLayerId, TerrainMode } from '@flight-trace/shared';
 import type { CameraPreset } from '@/types/globe';
 import { DEFAULT_CAMERA_PRESET } from './cameraPresets';
-import { createImageryProvider } from './imageryProviders';
+import {
+  createDarkRadarReferenceProvider,
+  createImageryProvider,
+} from './imageryProviders';
 
 export interface GlobeControllerCallbacks {
   onCameraChange?: (telemetry: CameraTelemetry) => void;
@@ -153,9 +156,10 @@ export class GlobeController {
   private removeImageryErrorListener: Event.RemoveCallback | null = null;
 
   private readonly hasIonToken: boolean;
-  /** Cached imagery layers keyed by ID so switching avoids re-initializing providers. */
-  private readonly cachedImageryLayers = new Map<ImageryLayerId, ImageryLayer>();
+  /** Cached imagery layer stacks keyed by ID (e.g. Dark Radar includes base + borders overlay). */
+  private readonly cachedImageryLayers = new Map<ImageryLayerId, ImageryLayer[]>();
   private readonly cachedProviders = new Map<ImageryLayerId, ImageryProvider>();
+  private darkRefProvider: ImageryProvider | null = null;
   private currentLayerId: ImageryLayerId = 'satellite';
   private currentTerrainMode: TerrainMode = 'ellipsoid';
   private lastObliquePitchDeg = TILT_OBLIQUE_DEG;
@@ -201,11 +205,11 @@ export class GlobeController {
       shouldAnimate: true,
       requestRenderMode: false,
       terrainProvider: new EllipsoidTerrainProvider(),
-      msaaSamples: 4,
+      msaaSamples: 1,
     });
 
-    // Cap pixel ratio at 2x to balance crisp visuals with GPU efficiency.
-    this.viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
+    // Cap pixel ratio at 1.5x so HiDPI displays stay crisp without 4x GPU fill-rate stalls.
+    this.viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1.5);
 
     this.keyLight = new DirectionalLight({
       direction: new Cartesian3(-0.6, 0.35, -0.7),
@@ -253,8 +257,8 @@ export class GlobeController {
 
     this.emitCameraTelemetry(true);
 
-    // Load Cesium World Imagery when a Cesium ion token is configured; otherwise fall back to Esri Satellite.
-    const initialLayer: ImageryLayerId = this.hasIonToken ? 'ion-world' : 'satellite';
+    // Default to Esri World Imagery so the active layer matches the visible layer switcher.
+    const initialLayer: ImageryLayerId = 'satellite';
     this.currentLayerId = initialLayer;
     void this.setImageryLayer(initialLayer);
 
@@ -293,10 +297,10 @@ export class GlobeController {
     scene.globe.nightFadeOutDistance = 12_000_000;
     scene.globe.lightingFadeOutDistance = 32_000_000;
 
-    // Crisper mountain & valley geometry when zoomed in and tilted.
-    scene.globe.maximumScreenSpaceError = 1.25;
-    scene.globe.tileCacheSize = 400;
-    scene.globe.preloadAncestors = true;
+    // Balanced terrain/imagery LOD so tiles load fast without saturating network or GPU.
+    scene.globe.maximumScreenSpaceError = 2.0;
+    scene.globe.tileCacheSize = 250;
+    scene.globe.preloadAncestors = false;
     scene.globe.preloadSiblings = false;
 
     if (scene.skyAtmosphere) {
@@ -556,8 +560,7 @@ export class GlobeController {
 
     try {
       const provider =
-        this.cachedProviders.get(layerId) ??
-        (await createImageryProvider(layerId, this.hasIonToken));
+        this.cachedProviders.get(layerId) ?? (await createImageryProvider(layerId));
       if (this.destroyed) return;
 
       this.cachedProviders.set(layerId, provider);
@@ -573,7 +576,18 @@ export class GlobeController {
         }
       });
 
-      this.registerAndShowLayer(layerId, provider);
+      let refProvider: ImageryProvider | null = null;
+      if (layerId === 'dark') {
+        try {
+          refProvider = this.darkRefProvider ?? (await createDarkRadarReferenceProvider());
+          this.darkRefProvider = refProvider;
+        } catch {
+          refProvider = null;
+        }
+      }
+      if (this.destroyed) return;
+
+      this.registerAndShowLayer(layerId, provider, refProvider);
       this.currentLayerId = layerId;
       this.viewer.scene.requestRender();
       this.callbacks.onLayerChange?.(layerId, false, null);
@@ -637,26 +651,44 @@ export class GlobeController {
     }
   }
 
-  private registerAndShowLayer(layerId: ImageryLayerId, provider: ImageryProvider): void {
+  private registerAndShowLayer(
+    layerId: ImageryLayerId,
+    provider: ImageryProvider,
+    overlayProvider?: ImageryProvider | null,
+  ): void {
+    const layers: ImageryLayer[] = [];
     const layer = this.viewer.imageryLayers.addImageryProvider(provider, 0);
     if (layerId === 'dark') {
-      // Rich deep-blue satellite twilight grading (clear oceans, continents & terrain depth).
-      layer.brightness = 0.8;
-      layer.contrast = 1.16;
-      layer.saturation = 0.72;
-      layer.gamma = 0.96;
+      // Clean dark radar base with crisp contrast so country borders & aircraft pop clearly.
+      layer.brightness = 0.92;
+      layer.contrast = 1.12;
+      layer.saturation = 1.0;
+      layer.gamma = 1.0;
     } else if (layerId === 'ion-world' || layerId === 'satellite') {
       layer.brightness = 1.04;
       layer.contrast = 1.1;
       layer.saturation = 1.06;
     }
-    this.cachedImageryLayers.set(layerId, layer);
+    layers.push(layer);
+
+    if (overlayProvider) {
+      const refLayer = this.viewer.imageryLayers.addImageryProvider(overlayProvider, 1);
+      refLayer.brightness = 1.15;
+      refLayer.contrast = 1.2;
+      refLayer.alpha = 0.9;
+      layers.push(refLayer);
+    }
+
+    this.cachedImageryLayers.set(layerId, layers);
     this.showOnlyLayer(layerId);
   }
 
   private showOnlyLayer(activeId: ImageryLayerId): void {
-    for (const [id, layer] of this.cachedImageryLayers) {
-      layer.show = id === activeId;
+    for (const [id, layers] of this.cachedImageryLayers) {
+      const show = id === activeId;
+      for (const layer of layers) {
+        layer.show = show;
+      }
     }
   }
 
@@ -849,7 +881,7 @@ export class GlobeController {
 
   public resize(): void {
     if (this.destroyed) return;
-    this.viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
+    this.viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 1.5);
     this.viewer.resize();
     this.viewer.scene.requestRender();
   }
@@ -866,6 +898,7 @@ export class GlobeController {
     this.viewer.camera.moveEnd.removeEventListener(this.handleMoveEnd);
     this.cachedImageryLayers.clear();
     this.cachedProviders.clear();
+    this.darkRefProvider = null;
     this.viewer.destroy();
   }
 }

@@ -70,8 +70,9 @@ interface ActiveModelEntry {
 const HOVER_PICK_THROTTLE_MS = 80;
 /** Upgrade to real 3D GLB aircraft models from regional/overhead zoom (<= 2,500 km). */
 const CLOSE_VIEW_MAX_CAMERA_ALT_METERS = 2_500_000;
-const MAX_ACTIVE_MODELS = 36;
-const MODEL_EVAL_THROTTLE_MS = 350;
+// Cap concurrent 3D GLB models so shader compilation stays snappy when zooming in.
+const MAX_ACTIVE_MODELS = 12;
+const MODEL_EVAL_THROTTLE_MS = 250;
 
 const COLOR_AIRBORNE = Color.fromCssColorString('#f1f5f9').withAlpha(0.9);
 const COLOR_GROUND = Color.fromCssColorString('#94a3b8').withAlpha(0.58);
@@ -665,7 +666,7 @@ export class AircraftRenderingService {
         minimumPixelSize: def.minimumPixelSize,
         maximumScale: def.maximumScale,
         id: entry.icao24,
-        incrementallyLoadTextures: false,
+        incrementallyLoadTextures: true,
         shadows: ShadowMode.DISABLED,
       });
 
