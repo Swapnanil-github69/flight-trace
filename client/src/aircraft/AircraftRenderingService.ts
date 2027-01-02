@@ -73,16 +73,19 @@ const CLOSE_VIEW_MAX_CAMERA_ALT_METERS = 2_500_000;
 const MAX_ACTIVE_MODELS = 36;
 const MODEL_EVAL_THROTTLE_MS = 350;
 
-const COLOR_AIRBORNE = Color.fromCssColorString('#38bdf8');
-const COLOR_GROUND = Color.fromCssColorString('#94a3b8');
-const COLOR_STALE = Color.fromCssColorString('#64748b');
-const COLOR_SELECTED = Color.fromCssColorString('#facc15');
+const COLOR_AIRBORNE = Color.fromCssColorString('#f1f5f9').withAlpha(0.9);
+const COLOR_GROUND = Color.fromCssColorString('#94a3b8').withAlpha(0.58);
+const COLOR_STALE = Color.fromCssColorString('#64748b').withAlpha(0.45);
+const COLOR_SELECTED = Color.fromCssColorString('#fbbf24');
 const COLOR_MODEL_SELECTED_TINT = Color.fromCssColorString('#38bdf8');
 const COLOR_MODEL_FALLBACK_TINT = Color.fromCssColorString('#cbd5e1');
-const COLOR_RING = Color.fromCssColorString('#38bdf8');
+const COLOR_RING = Color.fromCssColorString('#fbbf24').withAlpha(0.92);
 
-const SCALE_BY_DISTANCE = new NearFarScalar(50_000, 1.15, 16_000_000, 0.42);
-const RING_SCALE_BY_DISTANCE = new NearFarScalar(50_000, 1.25, 16_000_000, 0.6);
+// Tighter distant scale & soft orbital translucency prevent dense clutter at global zoom.
+const SCALE_BY_DISTANCE = new NearFarScalar(60_000, 1.02, 18_000_000, 0.24);
+const TRANSLUCENCY_BY_DISTANCE = new NearFarScalar(300_000, 0.98, 18_000_000, 0.72);
+const FULL_OPACITY = new NearFarScalar(0, 1.0, 100_000_000, 1.0);
+const RING_SCALE_BY_DISTANCE = new NearFarScalar(50_000, 1.25, 16_000_000, 0.55);
 
 function createAircraftIcon(): string {
   const size = 48;
@@ -472,8 +475,9 @@ export class AircraftRenderingService {
         : entry.pose.onGround
           ? COLOR_GROUND
           : COLOR_AIRBORNE;
-    entry.billboard.width = hasHeading ? (isSelected ? 32 : 24) : isSelected ? 18 : 13;
-    entry.billboard.height = hasHeading ? (isSelected ? 32 : 24) : isSelected ? 18 : 13;
+    entry.billboard.width = hasHeading ? (isSelected ? 30 : 22) : isSelected ? 17 : 10;
+    entry.billboard.height = hasHeading ? (isSelected ? 30 : 22) : isSelected ? 17 : 10;
+    entry.billboard.translucencyByDistance = isSelected ? FULL_OPACITY : TRANSLUCENCY_BY_DISTANCE;
   }
 
   private upsertAircraft(
@@ -501,11 +505,12 @@ export class AircraftRenderingService {
             : pose.onGround
               ? COLOR_GROUND
               : COLOR_AIRBORNE,
-        width: pose.hasHeading ? (isSelected ? 32 : 24) : isSelected ? 18 : 13,
-        height: pose.hasHeading ? (isSelected ? 32 : 24) : isSelected ? 18 : 13,
+        width: pose.hasHeading ? (isSelected ? 30 : 22) : isSelected ? 17 : 10,
+        height: pose.hasHeading ? (isSelected ? 30 : 22) : isSelected ? 17 : 10,
         alignedAxis: pose.hasHeading ? Cartesian3.UNIT_Z : Cartesian3.ZERO,
         rotation: pose.hasHeading ? -CesiumMath.toRadians(pose.curHeading) : 0,
         scaleByDistance: SCALE_BY_DISTANCE,
+        translucencyByDistance: isSelected ? FULL_OPACITY : TRANSLUCENCY_BY_DISTANCE,
         horizontalOrigin: HorizontalOrigin.CENTER,
         verticalOrigin: VerticalOrigin.CENTER,
         disableDepthTestDistance: 1_500_000,

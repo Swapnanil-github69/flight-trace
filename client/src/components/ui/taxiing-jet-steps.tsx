@@ -904,24 +904,24 @@ const CSS = `
   min-height: 540px;
 }
 
-/* ——— Light theme: sunlit concrete apron & daylight taxiway ——— */
+/* ——— Light theme: crisp white & light gray apron with accent blue ——— */
 html.light .tjs {
-  background: #dfe7f0;
-  color: #0f172a;
+  background: #f5f5f7;
+  color: #1d1d1f;
 }
 
 html.light .tjs .s-taxi-stage {
-  background-color: #dce5ef;
-  background-image: linear-gradient(180deg, rgba(244, 247, 251, 0.42), rgba(226, 234, 243, 0.35));
-  color: #0f172a;
+  background-color: #f5f5f7;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(245, 245, 247, 0.45));
+  color: #1d1d1f;
 }
 
 html.light .tjs .s-taxi-ground {
-  background-color: #dce5ef;
+  background-color: #f5f5f7;
   background-image:
-    radial-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px),
-    radial-gradient(rgba(255, 255, 255, 0.45) 1px, transparent 1px),
-    linear-gradient(180deg, rgba(241, 245, 249, 0.25) 0%, rgba(203, 213, 225, 0.18) 100%);
+    radial-gradient(rgba(29, 29, 31, 0.04) 1px, transparent 1px),
+    radial-gradient(rgba(255, 255, 255, 0.55) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.3) 0%, rgba(210, 210, 215, 0.16) 100%);
   background-size: 28px 28px, 44px 44px, 100% 100%;
   background-position: 0 0, 14px 18px, 0 0;
 }
@@ -933,52 +933,52 @@ html.light .tjs .s-taxi-ground::before {
   inset: 0;
   background: url("${ASPHALT}") repeat;
   background-size: 640px 320px;
-  filter: invert(1) contrast(0.62) brightness(1.08);
-  opacity: 0.28;
+  filter: invert(1) contrast(0.55) brightness(1.12);
+  opacity: 0.22;
   pointer-events: none;
 }
 
 html.light .tjs .s-taxi-tyres {
-  stroke: rgba(15, 23, 42, 0.11);
+  stroke: rgba(29, 29, 31, 0.1);
 }
 
 html.light .tjs .s-taxi-line {
-  stroke: #d97706;
+  stroke: #0071e3;
   stroke-width: 4.5px;
-  opacity: 0.92;
+  opacity: 0.85;
 }
 
 html.light .tjs .s-taxi-light {
-  background: #2563eb;
+  background: #0071e3;
   box-shadow:
-    0 0 6px 2px rgba(37, 99, 235, 0.48),
-    0 0 18px 4px rgba(14, 165, 233, 0.22);
+    0 0 6px 2px rgba(0, 113, 227, 0.45),
+    0 0 18px 4px rgba(0, 113, 227, 0.18);
 }
 
 html.light .tjs .s-taxi-mark {
-  color: rgba(15, 23, 42, 0.22);
+  color: rgba(29, 29, 31, 0.16);
   opacity: 1;
 }
 
 html.light .tjs .s-taxi-runway {
-  background: rgba(100, 116, 139, 0.26);
+  background: rgba(134, 134, 139, 0.28);
   box-shadow:
-    inset 4px 0 0 rgba(255, 255, 255, 0.92),
-    inset -4px 0 0 rgba(255, 255, 255, 0.92);
+    inset 4px 0 0 rgba(255, 255, 255, 0.96),
+    inset -4px 0 0 rgba(255, 255, 255, 0.96);
 }
 
 html.light .tjs .s-taxi-threshold span {
-  background: rgba(255, 255, 255, 0.94);
+  background: #ffffff;
 }
 
 html.light .tjs .s-taxi-designator {
-  color: rgba(255, 255, 255, 0.94);
+  color: #ffffff;
 }
 
 html.light .tjs .s-taxi-centre {
   background: repeating-linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.94) 0 60px,
+    #ffffff 0 60px,
     transparent 60px 110px
   );
 }
@@ -987,49 +987,49 @@ html.light .tjs .s-taxi-shade {
   background:
     linear-gradient(
       90deg,
-      rgba(244, 247, 251, 0.92) 0%,
-      rgba(244, 247, 251, 0.62) 38%,
-      rgba(244, 247, 251, 0) 58%
+      rgba(255, 255, 255, 0.94) 0%,
+      rgba(255, 255, 255, 0.65) 38%,
+      rgba(255, 255, 255, 0) 58%
     ),
-    radial-gradient(120% 90% at 62% 40%, rgba(255, 255, 255, 0) 52%, rgba(148, 163, 184, 0.22) 100%);
+    radial-gradient(120% 90% at 62% 40%, rgba(255, 255, 255, 0) 52%, rgba(210, 210, 215, 0.24) 100%);
 }
 
 html.light .tjs .s-label {
-  color: rgba(15, 23, 42, 0.62);
+  color: #6e6e73;
 }
 
 html.light .tjs .s-h3 {
-  color: #0f172a;
+  color: #1d1d1f;
 }
 
 html.light .tjs .accent {
-  color: #0284c7;
+  color: #0071e3;
 }
 
 html.light .tjs .s-taxi-steps h3 {
-  color: #0f172a;
+  color: #1d1d1f;
 }
 
 html.light .tjs .s-taxi-steps h3 span {
-  color: rgba(2, 132, 199, 0.78);
+  color: #0071e3;
 }
 
 html.light .tjs .s-taxi-steps p {
-  color: #334155;
+  color: #6e6e73;
 }
 
 html.light .tjs .s-jet-strobe {
-  box-shadow: 0 0 8px 3px rgba(14, 165, 233, 0.55);
+  box-shadow: 0 0 8px 3px rgba(0, 113, 227, 0.5);
 }
 
 @media (max-width: 640px), (max-aspect-ratio: 4/5) {
   html.light .tjs .s-taxi-shade {
     background: linear-gradient(
       180deg,
-      rgba(244, 247, 251, 0.92) 0%,
-      rgba(244, 247, 251, 0) 30%,
-      rgba(244, 247, 251, 0) 62%,
-      rgba(244, 247, 251, 0.94) 100%
+      rgba(255, 255, 255, 0.94) 0%,
+      rgba(255, 255, 255, 0) 30%,
+      rgba(255, 255, 255, 0) 62%,
+      rgba(255, 255, 255, 0.94) 100%
     );
   }
 }

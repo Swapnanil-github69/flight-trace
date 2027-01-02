@@ -2,7 +2,7 @@ export type ImageryLayerId = 'ion-world' | 'satellite' | 'dark' | 'street' | 'of
 
 export type TerrainMode = 'ellipsoid' | 'world';
 
-export type CameraFollowMode = 'free' | 'behind' | 'side' | 'top' | 'orbit';
+export type CameraFollowMode = 'free' | 'behind' | 'side' | 'top' | '';
 
 export interface CameraTelemetry {
   latitude: number;

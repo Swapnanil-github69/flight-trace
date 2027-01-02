@@ -110,7 +110,7 @@ export class FlightRouteService {
       this.labels.add({
         position: pos,
         text: `${prefix}: ${code}`,
-        font: '600 11px ui-monospace, SFMono-Regular, Menlo, monospace',
+        font: '600 11px "Josefin Sans", sans-serif',
         fillColor: Color.WHITE,
         outlineColor: Color.fromCssColorString('#04070e'),
         outlineWidth: 3,

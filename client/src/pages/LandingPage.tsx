@@ -36,16 +36,16 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
             : 'ft-header-transparent border-b border-transparent bg-gradient-to-b from-[#03060d]/85 to-transparent'
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 sm:px-10">
-          <a href="#top" className="flex items-center gap-2.5">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-10">
+          <a href="#top" className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             <img
               src="/images/flight-trace-mark.jpg"
               alt="Flight Trace"
-              className="h-9 w-9 rounded-lg object-cover"
+              className="h-8 w-8 rounded-lg object-cover sm:h-9 sm:w-9"
             />
             <div className="leading-none">
               <div
-                className="text-[17px] font-bold tracking-tight text-white"
+                className="whitespace-nowrap text-[15px] font-bold tracking-tight text-white sm:text-[17px]"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 Flight Trace
@@ -71,13 +71,13 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
             </a>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <ThemeToggle />
 
             <button
               type="button"
               onClick={() => setSignInOpen(true)}
-              className="inline-flex h-9 items-center rounded-lg bg-transparent px-3 text-sm font-medium text-slate-200 transition hover:bg-white/[0.08] hover:text-white"
+              className="inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-transparent px-2 text-xs font-medium text-slate-200 transition hover:bg-white/[0.08] hover:text-white sm:px-3 sm:text-sm"
             >
               Sign in
             </button>
@@ -85,11 +85,11 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
             <button
               type="button"
               onClick={() => void onEnterTracker()}
-              className="ft-btn-beam relative inline-flex h-9 items-center gap-1.5 overflow-hidden rounded-lg bg-gradient-to-r from-cyan-400 to-blue-500 px-4 text-sm font-semibold text-[#030914] shadow-[0_0_24px_rgba(34,211,238,0.28)] transition hover:shadow-[0_0_32px_rgba(34,211,238,0.45)]"
+              className="ft-btn-beam relative inline-flex h-9 shrink-0 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-lg bg-gradient-to-r from-cyan-400 to-blue-500 px-3 text-xs font-semibold text-[#030914] shadow-[0_0_24px_rgba(34,211,238,0.28)] transition hover:shadow-[0_0_32px_rgba(34,211,238,0.45)] sm:px-4 sm:text-sm"
             >
               <span className="hidden sm:inline">Explore Live Flights</span>
               <span className="sm:hidden">Live Map</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
             </button>
           </div>
         </div>
@@ -113,8 +113,8 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
         </div>
 
         {/* Foreground Editorial Content */}
-        <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-12 sm:px-10">
-          <div className="max-w-2xl">
+        <div className="pointer-events-none relative z-10 mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-12 sm:px-10">
+          <div className="pointer-events-auto max-w-2xl">
             <h1
               className="text-5xl font-bold leading-[1.03] tracking-tight text-white sm:text-6xl lg:text-7xl"
               style={{ fontFamily: 'var(--font-display)' }}
@@ -178,7 +178,7 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
         headingLine2Prefix="to"
         headingAccent="screen."
         runwayDesignator="27"
-        accentColor={theme === 'dark' ? '#22d3ee' : '#0284c7'}
+        accentColor={theme === 'dark' ? '#22d3ee' : '#0071e3'}
         steps={[
           ['Explore', 'Spin the 3D globe and see real flights overhead.'],
           ['Select', 'Tap any airplane to view its path and available details.'],

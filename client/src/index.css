@@ -15,20 +15,20 @@
 
 html.light {
   color-scheme: light;
-  --ft-bg: #f4f7fb;
-  --ft-surface: #ffffff;
-  --ft-panel: rgba(255, 255, 255, 0.9);
-  --ft-cyan: #0891b2;
-  --ft-accent: #0284c7;
-  --ft-accent-strong: #1d4ed8;
-  --ft-amber: #d97706;
-  --ft-lime: #65a30d;
+  --ft-bg: #ffffff;
+  --ft-surface: #f5f5f7;
+  --ft-panel: rgba(245, 245, 247, 0.92);
+  --ft-cyan: #0071e3;
+  --ft-accent: #0071e3;
+  --ft-accent-strong: #0066cc;
+  --ft-amber: #b45309;
+  --ft-lime: #0071e3;
 }
 
 @theme {
   --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-mono: 'Josefin Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
 }
 
 html,
@@ -97,46 +97,47 @@ body {
   background: rgba(56, 189, 248, 0.4);
 }
 
-/* --- Daylight aerospace theme overrides (Dark Mode stays untouched) --- */
+/* --- Minimal crisp Light Theme palette ---
+   White #FFFFFF · Light Gray #F5F5F7 · Border #D2D2D7 · Ink #1D1D1F · Muted #6E6E73 / #86868B · Accent #0071E3 / #0066CC */
 html.light body {
-  background-color: #f4f7fb !important;
-  color: #0f172a !important;
+  background-color: #ffffff !important;
+  color: #1d1d1f !important;
 }
 
 html.light .ft-grid-bg {
   background-image:
-    linear-gradient(rgba(14, 116, 144, 0.08) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(14, 116, 144, 0.08) 1px, transparent 1px);
+    linear-gradient(rgba(210, 210, 215, 0.45) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(210, 210, 215, 0.45) 1px, transparent 1px);
 }
 
 html.light .ft-scanline {
   background-image: repeating-linear-gradient(
     to bottom,
-    rgba(15, 23, 42, 0.02) 0px,
-    rgba(15, 23, 42, 0.02) 1px,
+    rgba(29, 29, 31, 0.014) 0px,
+    rgba(29, 29, 31, 0.014) 1px,
     transparent 1px,
     transparent 4px
   );
 }
 
 html.light .ft-scroll::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.3);
+  background: rgba(134, 134, 139, 0.4);
 }
 
 html.light .ft-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(2, 132, 199, 0.5);
+  background: #0071e3;
 }
 
 html.light [class*='bg-[#02050c]'],
 html.light [class*='bg-[#03060d]'],
 html.light [class*='bg-[#04070e]'] {
-  background-color: #f4f7fb !important;
+  background-color: #ffffff !important;
 }
 
 html.light [class*='bg-[#030712]'],
 html.light [class*='bg-[#040916]'],
 html.light [class*='bg-[#040a16]'] {
-  background-color: rgba(241, 245, 249, 0.92) !important;
+  background-color: rgba(245, 245, 247, 0.94) !important;
 }
 
 html.light [class*='bg-[#050914]'],
@@ -149,71 +150,109 @@ html.light [class*='bg-[#070d1b]'],
 html.light [class*='bg-[#070f20]'],
 html.light [class*='bg-[#071022]'],
 html.light [class*='bg-[#081020]'] {
-  background-color: rgba(255, 255, 255, 0.9) !important;
+  background-color: #f5f5f7 !important;
 }
 
 html.light [class*='from-[#071124]'],
 html.light [class*='to-[#040914]'],
 html.light [class*='to-[#040813]'] {
-  --tw-gradient-from: rgba(255, 255, 255, 0.96) !important;
-  --tw-gradient-to: rgba(241, 245, 249, 0.94) !important;
+  --tw-gradient-from: #f5f5f7 !important;
+  --tw-gradient-to: #ffffff !important;
 }
 
 html.light [class*='bg-slate-800'] {
-  background-color: #cbd5e1 !important;
+  background-color: #d2d2d7 !important;
 }
 
 html.light [class*='bg-white/[0.02]'],
 html.light [class*='bg-white/[0.03]'],
 html.light [class*='bg-white/[0.04]'] {
-  background-color: rgba(15, 23, 42, 0.035) !important;
+  background-color: #ffffff !important;
 }
 
 html.light [class*='border-white/10'],
 html.light [class*='border-white/15'],
 html.light [class*='border-white/[0.06]'] {
-  border-color: rgba(15, 23, 42, 0.12) !important;
+  border-color: #d2d2d7 !important;
 }
 
 html.light [class*='border-cyan-400/10'],
 html.light [class*='border-cyan-400/15'],
 html.light [class*='border-cyan-400/20'],
+html.light [class*='border-cyan-400/25'],
 html.light [class*='border-blue-400/15'],
 html.light [class*='border-blue-400/20'] {
-  border-color: rgba(2, 132, 199, 0.22) !important;
+  border-color: #d2d2d7 !important;
+}
+
+html.light [class*='border-cyan-400/50'] {
+  border-color: #0071e3 !important;
+}
+
+html.light .ft-landing .ft-btn-beam {
+  background-image: none !important;
+  background-color: #0071e3 !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 20px rgba(0, 113, 227, 0.22) !important;
+}
+
+html.light .ft-landing .ft-btn-beam:hover {
+  background-color: #0066cc !important;
+  box-shadow: 0 10px 28px rgba(0, 113, 227, 0.34) !important;
+}
+
+html.light .ft-landing .ft-glide-pill {
+  background-color: #ffffff !important;
+  --tw-ring-color: #d2d2d7 !important;
+  box-shadow: 0 1px 4px rgba(29, 29, 31, 0.08) !important;
+}
+
+html.light .ft-landing [class*='bg-cyan-500/15'],
+html.light .ft-landing [class*='bg-cyan-500/10'],
+html.light .ft-landing [class*='bg-cyan-500/[0.04]'],
+html.light .ft-landing [class*='from-cyan-500/15'] {
+  background-color: #f5f5f7 !important;
+  --tw-gradient-from: rgba(0, 113, 227, 0.08) !important;
+}
+
+html.light .ft-landing [class*='to-blue-600/10'],
+html.light .ft-landing [class*='bg-blue-600/18'],
+html.light .ft-landing [class*='bg-blue-600/15'],
+html.light .ft-landing [class*='bg-amber-500/10'] {
+  --tw-gradient-to: rgba(245, 245, 247, 0.8) !important;
+  background-color: rgba(0, 113, 227, 0.04) !important;
 }
 
 html.light .text-white {
-  color: #0f172a !important;
+  color: #1d1d1f !important;
 }
 
 html.light .text-slate-100,
 html.light .text-slate-200 {
-  color: #1e293b !important;
+  color: #1d1d1f !important;
 }
 
-html.light .text-slate-300 {
-  color: #334155 !important;
-}
-
+html.light .text-slate-300,
 html.light .text-slate-400 {
-  color: #475569 !important;
+  color: #6e6e73 !important;
 }
 
 html.light .text-slate-500 {
-  color: #64748b !important;
+  color: #86868b !important;
 }
 
 html.light .text-cyan-200,
 html.light .text-cyan-300,
-html.light .text-cyan-400 {
-  color: #0e7490 !important;
-}
-
+html.light .text-cyan-400,
 html.light .text-sky-200,
 html.light .text-sky-300,
 html.light .text-sky-400 {
-  color: #0369a1 !important;
+  color: #0071e3 !important;
+}
+
+html.light .ft-landing a:hover,
+html.light .ft-landing [class*='hover:text-cyan-300']:hover {
+  color: #0066cc !important;
 }
 
 html.light .text-amber-200,
@@ -225,7 +264,7 @@ html.light .text-amber-400 {
 html.light .text-lime-200,
 html.light .text-lime-300,
 html.light .text-lime-400 {
-  color: #4d7c0f !important;
+  color: #0071e3 !important;
 }
 
 html.light .text-emerald-300 {
@@ -237,39 +276,39 @@ html.light .text-rose-300 {
 }
 
 html.light .bg-gradient-to-r.from-cyan-300.via-sky-400.to-blue-500.bg-clip-text {
-  background-image: linear-gradient(90deg, #0891b2, #0284c7, #1d4ed8) !important;
+  background-image: linear-gradient(95deg, #0071e3 0%, #0066cc 100%) !important;
 }
 
 html.light [class*='hover:bg-[#0a1326]']:hover,
 html.light [class*='hover:bg-[#091329]']:hover,
 html.light [class*='hover:bg-[#0a152b]']:hover,
 html.light [class*='hover:bg-[#0a1834]']:hover {
-  background-color: #e2e8f0 !important;
+  background-color: #e8e8ed !important;
 }
 
 html.light .ft-hero-veil-left {
   background-image: linear-gradient(
     to right,
-    rgba(244, 247, 251, 0.96) 0%,
-    rgba(244, 247, 251, 0.8) 46%,
-    rgba(244, 247, 251, 0.08) 100%
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(255, 255, 255, 0.78) 42%,
+    rgba(255, 255, 255, 0) 80%
   ) !important;
 }
 
 html.light .ft-hero-veil-bottom {
   background-image: linear-gradient(
     to top,
-    #f4f7fb 0%,
-    rgba(244, 247, 251, 0.84) 55%,
-    rgba(244, 247, 251, 0) 100%
+    #ffffff 0%,
+    rgba(255, 255, 255, 0.85) 50%,
+    rgba(255, 255, 255, 0) 100%
   ) !important;
 }
 
 html.light .ft-header-transparent {
   background-image: linear-gradient(
     to bottom,
-    rgba(244, 247, 251, 0.92),
-    rgba(244, 247, 251, 0)
+    rgba(255, 255, 255, 0.94),
+    rgba(255, 255, 255, 0)
   ) !important;
 }
 
@@ -277,32 +316,32 @@ html.light svg rect[fill='#071326'],
 html.light svg path[fill='#08162c'],
 html.light svg path[fill='#0b1f3d'],
 html.light svg circle[fill='#061224'] {
-  fill: #e0f2fe !important;
+  fill: #f5f5f7 !important;
 }
 
 html.light svg path[fill='#f8fafc'] {
-  fill: #0f172a !important;
+  fill: #1d1d1f !important;
 }
 
 html.light svg circle[fill='#ffffff'] {
-  fill: #0f172a !important;
+  fill: #1d1d1f !important;
 }
 
 html.light svg text[fill='#e2e8f0'],
 html.light svg text[fill='#fde68a'] {
-  fill: #0f172a !important;
+  fill: #1d1d1f !important;
 }
 
 html.light .cesium-widget-credits {
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.82);
   padding: 2px 6px;
   border-radius: 6px;
-  color: rgba(15, 23, 42, 0.85) !important;
+  color: #1d1d1f !important;
   text-shadow: none !important;
 }
 
 html.light .cesium-widget-credits a {
-  color: #0369a1 !important;
+  color: #0071e3 !important;
 }
 
 /* --- Pitch Black Stealth Dark Theme Palette ---

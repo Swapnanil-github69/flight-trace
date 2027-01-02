@@ -5,6 +5,7 @@ import {
   Cartesian3,
   Cartographic,
   Color,
+  DirectionalLight,
   EasingFunction,
   Ellipsoid,
   EllipsoidTerrainProvider,
@@ -14,6 +15,7 @@ import {
   Math as CesiumMath,
   Matrix4,
   SceneMode,
+  SkyBox,
   Terrain,
   Viewer,
   type Event,
@@ -48,6 +50,77 @@ const MIN_VIEW_RANGE_METERS = 250;
 const MAX_VIEW_RANGE_METERS = 42_000_000;
 const TILT_MIN_PITCH_RAD = CesiumMath.toRadians(-12);
 
+/**
+ * Generates a calm, sharp, cinema-grade procedural 3D starfield cubemap —
+ * subtle pinpoint stars on deep #02040a space without the bright, noisy
+ * Milky Way smudge of Cesium's default TYCHO skybox.
+ */
+function createSubtleStarfieldSkyBox(): SkyBox {
+  const faceSize = 1024;
+  const makeFace = (seedOffset: number): HTMLCanvasElement => {
+    const canvas = document.createElement('canvas');
+    canvas.width = faceSize;
+    canvas.height = faceSize;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return canvas;
+
+    ctx.fillStyle = '#02040a';
+    ctx.fillRect(0, 0, faceSize, faceSize);
+
+    let s = seedOffset * 1664525 + 1013904223;
+    const rand = (): number => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+
+    // ~260 razor-sharp pinpoint stars per 1024px face (calm, quiet, photorealistic).
+    const count = 260;
+    for (let i = 0; i < count; i++) {
+      const x = rand() * faceSize;
+      const y = rand() * faceSize;
+      const rPick = rand();
+      const radius = rPick > 0.965 ? 1.15 : rPick > 0.8 ? 0.8 : 0.55;
+      const alpha = rPick > 0.965 ? 0.86 : rPick > 0.8 ? 0.55 : 0.2 + rand() * 0.28;
+      const tint = rand();
+      const rgb =
+        tint > 0.72
+          ? '202, 224, 255' // soft cool blue-white
+          : tint < 0.14
+            ? '255, 240, 218' // faint warm star
+            : '238, 244, 252'; // crisp white
+
+      if (radius > 1.0) {
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, radius * 2.2);
+        glow.addColorStop(0, `rgba(${rgb}, ${alpha * 0.65})`);
+        glow.addColorStop(1, `rgba(${rgb}, 0)`);
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(x, y, radius * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = `rgba(${rgb}, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    return canvas;
+  };
+
+  return new SkyBox({
+    show: true,
+    sources: {
+      positiveX: makeFace(11),
+      negativeX: makeFace(23),
+      positiveY: makeFace(37),
+      negativeY: makeFace(53),
+      positiveZ: makeFace(71),
+      negativeZ: makeFace(89),
+    },
+  });
+}
+
 function describeIonError(error: unknown, resourceLabel: string): string {
   const statusCode =
     typeof error === 'object' && error !== null && 'statusCode' in error
@@ -72,6 +145,7 @@ export class GlobeController {
   private readonly viewer: Viewer;
   private readonly callbacks: GlobeControllerCallbacks;
   private readonly removeCameraListener: Event.RemoveCallback;
+  private readonly removePreRenderListener: Event.RemoveCallback;
   private readonly removeTileProgressListener: Event.RemoveCallback;
   private readonly removeRenderErrorListener: Event.RemoveCallback;
   private removeTerrainErrorListener: Event.RemoveCallback | null = null;
@@ -94,6 +168,9 @@ export class GlobeController {
   private readonly scratchCenter2D = new Cartesian2();
   private readonly scratchCartographic = new Cartographic();
   private readonly scratchSphere = new BoundingSphere();
+  private readonly scratchLightDir = new Cartesian3();
+  private readonly scratchLightOffset = new Cartesian3();
+  private readonly keyLight: DirectionalLight;
 
   constructor(container: HTMLElement, callbacks: GlobeControllerCallbacks = {}) {
     this.callbacks = callbacks;
@@ -130,9 +207,27 @@ export class GlobeController {
     // Cap pixel ratio at 2x to balance crisp visuals with GPU efficiency.
     this.viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
 
+    this.keyLight = new DirectionalLight({
+      direction: new Cartesian3(-0.6, 0.35, -0.7),
+      color: Color.fromCssColorString('#f4f8ff'),
+      intensity: 1.9,
+    });
+
     this.configureScene();
     this.configureCameraControls();
     this.flyToPreset(DEFAULT_CAMERA_PRESET, 0);
+
+    // Keep the soft orbital key light angled ~35° to the upper-left of the camera
+    // so terrain normals show sculpted 3D relief from every view without plunging
+    // half the Earth into pitch-black midnight shadow.
+    this.removePreRenderListener = this.viewer.scene.preRender.addEventListener(() => {
+      const cam = this.viewer.camera;
+      Cartesian3.multiplyByScalar(cam.rightWC, 0.42, this.scratchLightOffset);
+      Cartesian3.subtract(cam.directionWC, this.scratchLightOffset, this.scratchLightDir);
+      Cartesian3.multiplyByScalar(cam.upWC, 0.32, this.scratchLightOffset);
+      Cartesian3.subtract(this.scratchLightDir, this.scratchLightOffset, this.scratchLightDir);
+      Cartesian3.normalize(this.scratchLightDir, this.keyLight.direction);
+    });
 
     this.removeCameraListener = this.viewer.camera.changed.addEventListener(() => {
       this.emitCameraTelemetry(false);
@@ -172,12 +267,32 @@ export class GlobeController {
   private configureScene(): void {
     const { scene } = this.viewer;
 
-    // Deep navy-black space backdrop with subtle electric-blue atmospheric glow.
-    scene.backgroundColor = Color.fromCssColorString('#04070e');
-    scene.globe.baseColor = Color.fromCssColorString('#071124');
-    scene.globe.enableLighting = false;
+    // Deep space backdrop paired with a subtle, crisp custom starfield SkyBox.
+    scene.backgroundColor = Color.fromCssColorString('#02040a');
+    scene.globe.baseColor = Color.fromCssColorString('#0a1d3a');
+
+    // Attach the gentle orbital key light (angled from upper-left of camera)
+    // and hide Cesium's blinding yellow Sun flare disk.
+    scene.light = this.keyLight;
+    if (scene.sun) {
+      scene.sun.show = false;
+    }
+
+    // Real terrain vertex-normal lighting + specular water effect with balanced
+    // atmosphere scattering (natural sapphire blue ISS horizon limb, never grey).
+    scene.globe.enableLighting = true;
+    scene.globe.dynamicAtmosphereLighting = false;
+    scene.globe.dynamicAtmosphereLightingFromSun = false;
+    scene.globe.showWaterEffect = true;
     scene.globe.depthTestAgainstTerrain = false;
     scene.globe.showGroundAtmosphere = true;
+    scene.globe.atmosphereLightIntensity = 12.0;
+    scene.globe.atmosphereHueShift = 0.0;
+    scene.globe.atmosphereSaturationShift = 0.05;
+    scene.globe.atmosphereBrightnessShift = -0.1;
+    scene.globe.nightFadeOutDistance = 12_000_000;
+    scene.globe.lightingFadeOutDistance = 32_000_000;
+
     // Crisper mountain & valley geometry when zoomed in and tilted.
     scene.globe.maximumScreenSpaceError = 1.25;
     scene.globe.tileCacheSize = 400;
@@ -186,19 +301,18 @@ export class GlobeController {
 
     if (scene.skyAtmosphere) {
       scene.skyAtmosphere.show = true;
-      scene.skyAtmosphere.hueShift = 0.02;
-      scene.skyAtmosphere.saturationShift = 0.12;
-      scene.skyAtmosphere.brightnessShift = -0.1;
+      scene.skyAtmosphere.hueShift = 0.0;
+      scene.skyAtmosphere.saturationShift = 0.08;
+      scene.skyAtmosphere.brightnessShift = -0.14;
     }
 
-    if (scene.skyBox) {
-      scene.skyBox.show = true;
-    }
+    // Replace Cesium's loud/noisy default TYCHO skybox with a calm, sharp starfield.
+    scene.skyBox = createSubtleStarfieldSkyBox();
 
     scene.highDynamicRange = false;
     scene.fog.enabled = true;
-    scene.fog.density = 0.00018;
-    scene.fog.minimumBrightness = 0.05;
+    scene.fog.density = 0.00012;
+    scene.fog.minimumBrightness = 0.08;
 
     // Emit smooth camera telemetry updates during movement without spamming.
     this.viewer.camera.percentageChanged = 0.02;
@@ -442,7 +556,8 @@ export class GlobeController {
 
     try {
       const provider =
-        this.cachedProviders.get(layerId) ?? (await createImageryProvider(layerId));
+        this.cachedProviders.get(layerId) ??
+        (await createImageryProvider(layerId, this.hasIonToken));
       if (this.destroyed) return;
 
       this.cachedProviders.set(layerId, provider);
@@ -524,6 +639,17 @@ export class GlobeController {
 
   private registerAndShowLayer(layerId: ImageryLayerId, provider: ImageryProvider): void {
     const layer = this.viewer.imageryLayers.addImageryProvider(provider, 0);
+    if (layerId === 'dark') {
+      // Rich deep-blue satellite twilight grading (clear oceans, continents & terrain depth).
+      layer.brightness = 0.8;
+      layer.contrast = 1.16;
+      layer.saturation = 0.72;
+      layer.gamma = 0.96;
+    } else if (layerId === 'ion-world' || layerId === 'satellite') {
+      layer.brightness = 1.04;
+      layer.contrast = 1.1;
+      layer.saturation = 1.06;
+    }
     this.cachedImageryLayers.set(layerId, layer);
     this.showOnlyLayer(layerId);
   }
@@ -734,6 +860,7 @@ export class GlobeController {
     this.clearImageryErrorListener();
     this.clearTerrainListeners();
     this.removeCameraListener();
+    this.removePreRenderListener();
     this.removeTileProgressListener();
     this.removeRenderErrorListener();
     this.viewer.camera.moveEnd.removeEventListener(this.handleMoveEnd);

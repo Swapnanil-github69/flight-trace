@@ -28,9 +28,17 @@ export function GlideTabs<T extends string>({
 }: GlideTabsProps<T>) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const [pill, setPill] = useState<{ left: number; right: number; ready: boolean }>({
+  const [pill, setPill] = useState<{
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+    ready: boolean;
+  }>({
     left: 0,
     right: 0,
+    top: 4,
+    bottom: 4,
     ready: false,
   });
   const [dir, setDir] = useState<'right' | 'left'>('right');
@@ -47,14 +55,20 @@ export function GlideTabs<T extends string>({
     if (!container || !btn) return;
     const cRect = container.getBoundingClientRect();
     const bRect = btn.getBoundingClientRect();
-    const nextLeft = bRect.left - cRect.left;
-    const nextRight = cRect.right - bRect.right;
+    const borderL = container.clientLeft;
+    const borderT = container.clientTop;
+    const borderR = cRect.width - container.clientWidth - borderL;
+    const borderB = cRect.height - container.clientHeight - borderT;
+    const nextLeft = bRect.left - cRect.left - borderL;
+    const nextRight = cRect.right - bRect.right - borderR;
+    const nextTop = bRect.top - cRect.top - borderT;
+    const nextBottom = cRect.bottom - bRect.bottom - borderB;
 
     if (prevIndexRef.current !== -1 && prevIndexRef.current !== activeIndex) {
       setDir(activeIndex > prevIndexRef.current ? 'right' : 'left');
     }
     prevIndexRef.current = activeIndex;
-    setPill({ left: nextLeft, right: nextRight, ready: true });
+    setPill({ left: nextLeft, right: nextRight, top: nextTop, bottom: nextBottom, ready: true });
   });
 
   useLayoutEffect(() => {
@@ -63,13 +77,21 @@ export function GlideTabs<T extends string>({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || typeof ResizeObserver === 'undefined') return;
+    if (!container) return;
+    const onResize = () => measure();
+    window.addEventListener('resize', onResize, { passive: true });
+    if (typeof ResizeObserver === 'undefined') {
+      return () => window.removeEventListener('resize', onResize);
+    }
     const ro = new ResizeObserver(() => measure());
     ro.observe(container);
-    return () => ro.disconnect();
+    return () => {
+      window.removeEventListener('resize', onResize);
+      ro.disconnect();
+    };
   }, [measure]);
 
-  // Leading edge snaps fast (180ms); trailing edge follows (360ms).
+  // Leading edge snaps fast (190ms); trailing edge follows (340ms).
   const leftTiming =
     dir === 'right'
       ? 'left 340ms cubic-bezier(0.22, 1, 0.36, 1) 45ms'
@@ -78,22 +100,32 @@ export function GlideTabs<T extends string>({
     dir === 'right'
       ? 'right 190ms cubic-bezier(0.22, 1, 0.36, 1)'
       : 'right 340ms cubic-bezier(0.22, 1, 0.36, 1) 45ms';
+  const yTiming =
+    'top 260ms cubic-bezier(0.22, 1, 0.36, 1), bottom 260ms cubic-bezier(0.22, 1, 0.36, 1)';
+
+  const useMobileGrid = !compact && options.length >= 4;
 
   return (
     <div
       ref={containerRef}
       role="tablist"
       aria-label={ariaLabel}
-      className={`relative inline-flex rounded-xl border border-white/10 bg-[#060d1c] p-1 ${className}`}
+      className={`relative max-w-full overflow-hidden rounded-xl border border-white/10 bg-[#060d1c] p-1 ${
+        useMobileGrid
+          ? 'grid grid-cols-2 gap-0.5 sm:inline-flex sm:gap-0'
+          : 'inline-flex'
+      } ${className}`}
     >
       {pill.ready && (
         <span
           aria-hidden="true"
-          className="ft-glide-pill pointer-events-none absolute inset-y-1 rounded-lg bg-cyan-400/18 ring-1 ring-cyan-400/45"
+          className="ft-glide-pill pointer-events-none absolute rounded-lg bg-cyan-400/18 ring-1 ring-cyan-400/45"
           style={{
             left: `${pill.left}px`,
             right: `${pill.right}px`,
-            transition: `${leftTiming}, ${rightTiming}`,
+            top: `${pill.top}px`,
+            bottom: `${pill.bottom}px`,
+            transition: `${leftTiming}, ${rightTiming}, ${yTiming}`,
           }}
         />
       )}
@@ -109,8 +141,10 @@ export function GlideTabs<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(opt.id)}
-            className={`relative z-10 flex-1 whitespace-nowrap rounded-lg font-mono font-medium transition-colors duration-200 ${
-              compact ? 'px-1.5 py-1 text-[10px]' : 'px-3.5 py-2 text-[11px] tracking-wider uppercase'
+            className={`relative z-10 min-w-0 flex-1 whitespace-nowrap rounded-lg font-mono font-medium transition-colors duration-200 ${
+              compact
+                ? 'px-1.5 py-1 text-[10px]'
+                : 'px-2.5 py-2 text-[10px] tracking-wide uppercase sm:px-3.5 sm:text-[11px] sm:tracking-wider'
             } ${active ? 'text-cyan-200' : 'text-slate-400 hover:text-white'}`}
           >
             {opt.label}

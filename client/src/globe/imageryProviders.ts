@@ -35,8 +35,8 @@ export const IMAGERY_LAYERS: ImageryLayerDefinition[] = [
   {
     id: 'dark',
     label: 'Dark Radar',
-    description: 'Esri Dark Gray Canvas',
-    attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',
+    description: 'Dark-graded satellite imagery',
+    attribution: 'Tiles © Esri / Cesium ion — Source: Esri, Maxar, Earthstar Geographics',
     requiresNetwork: true,
   },
   {
@@ -59,7 +59,10 @@ export function getImageryLayerDefinition(id: ImageryLayerId): ImageryLayerDefin
   return IMAGERY_LAYERS.find((layer) => layer.id === id) ?? IMAGERY_LAYERS[1]!;
 }
 
-export async function createImageryProvider(id: ImageryLayerId): Promise<ImageryProvider> {
+export async function createImageryProvider(
+  id: ImageryLayerId,
+  hasIonToken = false,
+): Promise<ImageryProvider> {
   switch (id) {
     case 'ion-world':
       return createWorldImageryAsync({
@@ -77,11 +80,18 @@ export async function createImageryProvider(id: ImageryLayerId): Promise<Imagery
       );
 
     case 'dark':
+      // Use real photorealistic satellite imagery (color-graded darker by GlobeController)
+      // instead of the flat stylized Dark Gray Canvas map.
+      if (hasIonToken) {
+        return createWorldImageryAsync({
+          style: IonWorldImageryStyle.AERIAL,
+        });
+      }
       return ArcGisMapServerImageryProvider.fromUrl(
-        'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer',
+        'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer',
         {
           credit: new Credit(
-            'Tiles © <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> — Esri, HERE, Garmin, © OpenStreetMap contributors',
+            'Tiles © <a href="https://www.esri.com/" target="_blank" rel="noopener noreferrer">Esri</a> — Source: Esri, Maxar, Earthstar Geographics',
           ),
         },
       );

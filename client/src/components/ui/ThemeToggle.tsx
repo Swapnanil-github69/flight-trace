@@ -20,7 +20,7 @@ export const ThemeToggle = memo(function ThemeToggle({ className = '' }: ThemeTo
       className={`ft-theme-toggle relative inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg transition duration-200 ${
         isDark
           ? 'bg-transparent text-amber-300 hover:bg-white/[0.08] hover:text-amber-200'
-          : 'bg-transparent text-slate-700 hover:bg-slate-200/70 hover:text-sky-700'
+          : 'bg-transparent text-[#1d1d1f] hover:bg-[#f5f5f7] hover:text-[#0071e3]'
       } ${className}`}
     >
       <Sun

@@ -109,7 +109,7 @@ flight-trace/
 - **Phase 4 — Aircraft Interaction**
   - Entity picking, selection highlight, detailed telemetry sidebar panel, and live callsign/ICAO24 search.
   - Smooth dead-reckoning / timestamped position interpolation between polls.
-  - Camera follow engine with Behind, Side, Top-Down, and Orbit perspectives without resetting camera on data updates.
+  - Camera follow engine with Behind, Side, Top-Down, and  perspectives without resetting camera on data updates.
 - **Phase 5 — 3D Aircraft Models**
   - Distance-based LOD switching (2D marker far away → GLB/glTF model close up).
   - Heading/pitch/roll orientation aligned to track and vertical speed.
