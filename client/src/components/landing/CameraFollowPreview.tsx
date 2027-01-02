@@ -1,8 +1,6 @@
 import { useRef, useState } from 'react';
-import { ArrowUpRight, ShieldCheck } from 'lucide-react';
 import { GlideTabs } from '@/components/ui/motion';
 import { useScrollReveal } from '@/hooks/useScrollReveal';
-import { AIRPORT_HUBS } from './geoData';
 
 type PerspectiveId = 'top' | 'behind' | 'side' | 'orbit';
 
@@ -55,24 +53,7 @@ const CENTER_Y = 8;
 const ORBIT_RX = 118;
 const ORBIT_RY = 58;
 
-function describeAngle(deg: number): string {
-  const norm = ((Math.round(deg) % 360) + 360) % 360;
-  // Aircraft nose points right (0 deg = ahead, 90 deg = right/south in SVG, 180 = behind, 270 = left/north)
-  if (norm < 25 || norm >= 335) return 'Ahead';
-  if (norm < 70) return 'Front-right';
-  if (norm < 115) return 'Right side';
-  if (norm < 160) return 'Rear-right';
-  if (norm < 205) return 'Behind';
-  if (norm < 250) return 'Rear-left';
-  if (norm < 295) return 'Left side';
-  return 'Front-left';
-}
-
-interface CameraFollowPreviewProps {
-  onLaunch: () => void;
-}
-
-export function CameraFollowPreview({ onLaunch }: CameraFollowPreviewProps) {
+export function CameraFollowPreview() {
   const [perspectiveId, setPerspectiveId] = useState<PerspectiveId>('behind');
   const [freeAngleDeg, setFreeAngleDeg] = useState(-38);
   const [isDragging, setIsDragging] = useState(false);
@@ -132,8 +113,8 @@ export function CameraFollowPreview({ onLaunch }: CameraFollowPreviewProps) {
       <div className="relative mx-auto max-w-7xl">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <div className="mb-3 inline-flex items-center gap-2 text-xs font-medium tracking-[0.16em] text-lime-300 uppercase">
-              <span className="h-px w-8 bg-lime-400/70" />
+            <div className="mb-3 inline-flex items-center gap-2 text-xs font-medium tracking-[0.16em] text-cyan-300 uppercase">
+              <span className="h-px w-8 bg-cyan-400/70" />
               Explore the Details
             </div>
             <h2
@@ -158,8 +139,12 @@ export function CameraFollowPreview({ onLaunch }: CameraFollowPreviewProps) {
               />
             </div>
 
-            <div className="mt-5 flex items-start gap-3 rounded-xl border border-lime-400/20 bg-lime-500/[0.04] p-4">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-lime-300" />
+            <div className="mt-5 flex items-start gap-3.5 rounded-xl border border-cyan-400/20 bg-cyan-500/[0.04] p-4">
+              <img
+                src="/images/icon-verified.jpg"
+                alt=""
+                className="h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-cyan-400/30"
+              />
               <div className="text-xs leading-relaxed text-slate-300">
                 <span className="font-semibold text-white">Honest flight data.</span> Every plane
                 on the map comes from real reports. Missing details are never made up—when a
@@ -174,11 +159,7 @@ export function CameraFollowPreview({ onLaunch }: CameraFollowPreviewProps) {
             <div className="relative overflow-hidden rounded-2xl border border-cyan-400/20 bg-gradient-to-br from-[#071124]/95 to-[#040813]/95 p-6">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3 text-xs">
                 <span className="font-semibold text-cyan-300">{active.label}</span>
-                <span className="text-slate-400 tabular-nums">
-                  {isFree
-                    ? `${describeAngle(normalizedAngle)} · ${normalizedAngle}° (drag to rotate)`
-                    : active.viewLabel}
-                </span>
+                {!isFree && <span className="text-slate-400">{active.viewLabel}</span>}
               </div>
 
               <div className="relative my-4 h-60 sm:h-64">
@@ -309,52 +290,6 @@ export function CameraFollowPreview({ onLaunch }: CameraFollowPreviewProps) {
                 {active.summary}
               </p>
             </div>
-          </div>
-        </div>
-
-        {/* Popular Cities Around the World */}
-        <div className="mt-16">
-          <div className="mb-4 flex items-center justify-between">
-            <span className="text-xs font-medium tracking-[0.14em] text-slate-400 uppercase">
-              Explore Major Cities
-            </span>
-            <button
-              type="button"
-              onClick={onLaunch}
-              className="inline-flex items-center gap-1 text-xs font-medium text-cyan-300 transition hover:text-white"
-            >
-              Open the 3D globe <ArrowUpRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-            {AIRPORT_HUBS.slice(0, 6).map((hub) => {
-              const dotClass =
-                hub.accent === 'amber'
-                  ? 'bg-amber-400'
-                  : hub.accent === 'lime'
-                    ? 'bg-lime-400'
-                    : 'bg-cyan-400';
-              return (
-                <button
-                  key={hub.icao}
-                  type="button"
-                  onClick={onLaunch}
-                  className="group rounded-xl border border-white/10 bg-[#060d1c]/80 p-3 text-left transition hover:border-cyan-400/40 hover:bg-[#0a152b]"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-white group-hover:text-cyan-200">
-                      {hub.city}
-                    </span>
-                    <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
-                  </div>
-                  <div className="mt-1 text-[11px] text-slate-400">{hub.region}</div>
-                  <div className="mt-1 text-[10px] text-slate-500 tabular-nums">
-                    {hub.iata} · {Math.abs(hub.lat).toFixed(1)}°{hub.lat >= 0 ? 'N' : 'S'}{' '}
-                    {Math.abs(hub.lon).toFixed(1)}°{hub.lon >= 0 ? 'E' : 'W'}
-                  </div>
-                </button>
-              );
-            })}
           </div>
         </div>
       </div>

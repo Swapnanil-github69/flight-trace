@@ -1,12 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  ArrowRight,
-  ChevronDown,
-  Compass,
-  Globe2,
-  Radio,
-} from 'lucide-react';
-import type { AircraftStatusPayload } from '@flight-trace/shared';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { CameraFollowPreview } from '@/components/landing/CameraFollowPreview';
 import { FleetShowcase } from '@/components/landing/FleetShowcase';
 import { KineticEarthCanvas } from '@/components/landing/KineticEarthCanvas';
@@ -23,24 +16,8 @@ interface LandingPageProps {
 
 export function LandingPage({ onEnterTracker }: LandingPageProps) {
   const { theme } = useTheme();
-  const [liveStatus, setLiveStatus] = useState<AircraftStatusPayload | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [signInOpen, setSignInOpen] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch('/api/aircraft/status', { signal: controller.signal })
-      .then(async (res) => {
-        if (!res.ok) return;
-        const data = (await res.json()) as AircraftStatusPayload;
-        setLiveStatus(data);
-      })
-      .catch(() => {
-        // Offline backend is expected in static previews; never show made-up counts.
-      });
-
-    return () => controller.abort();
-  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36);
@@ -48,8 +25,6 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
-
-  const isLive = liveStatus?.status === 'live' && liveStatus.aircraftCount > 0;
 
   return (
     <div className="ft-landing relative min-h-screen w-full overflow-x-clip bg-[#03060d] text-slate-100">
@@ -66,24 +41,21 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
             <img
               src="/images/flight-trace-mark.jpg"
               alt="Flight Trace"
-              className="h-8 w-8 rounded-lg object-cover ring-1 ring-cyan-400/35 shadow-[0_0_20px_rgba(34,211,238,0.18)]"
+              className="h-9 w-9 rounded-lg object-cover"
             />
             <div className="leading-none">
               <div
-                className="text-sm font-bold tracking-tight text-white"
+                className="text-[17px] font-bold tracking-tight text-white"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
                 Flight Trace
-              </div>
-              <div className="mt-0.5 text-[10px] tracking-[0.14em] text-slate-500">
-                3D Flight Explorer
               </div>
             </div>
           </a>
 
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-7 text-xs font-medium tracking-wide text-slate-300 md:flex"
+            className="hidden items-center gap-7 text-sm font-medium tracking-wide text-slate-300 md:flex"
           >
             <a href="#top" className="transition hover:text-cyan-300">
               Home
@@ -91,7 +63,7 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
             <a href="#explore" className="transition hover:text-cyan-300">
               Explore
             </a>
-            <a href="#journeys" className="transition hover:text-cyan-300">
+            <a href="#how-it-works" className="transition hover:text-cyan-300">
               Features
             </a>
             <a href="#about" className="transition hover:text-cyan-300">
@@ -100,27 +72,12 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
           </nav>
 
           <div className="flex items-center gap-3">
-            <div className="hidden items-center gap-2 rounded-full border border-white/10 bg-[#071022]/80 px-3 py-1 text-[11px] font-medium sm:flex">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  isLive
-                    ? 'bg-lime-400 shadow-[0_0_8px_rgba(163,230,53,0.8)]'
-                    : 'bg-sky-400 animate-pulse'
-                }`}
-              />
-              <span className={isLive ? 'text-lime-200' : 'text-slate-300'}>
-                {isLive
-                  ? `${liveStatus.aircraftCount.toLocaleString('en-US')} flights live`
-                  : 'Live Flights'}
-              </span>
-            </div>
-
             <ThemeToggle />
 
             <button
               type="button"
               onClick={() => setSignInOpen(true)}
-              className="inline-flex h-8 items-center rounded-lg border border-white/15 bg-white/[0.04] px-3 text-xs font-medium text-slate-200 transition hover:border-cyan-400/50 hover:text-white"
+              className="inline-flex h-9 items-center rounded-lg bg-transparent px-3 text-sm font-medium text-slate-200 transition hover:bg-white/[0.08] hover:text-white"
             >
               Sign in
             </button>
@@ -128,7 +85,7 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
             <button
               type="button"
               onClick={() => void onEnterTracker()}
-              className="ft-btn-beam relative inline-flex items-center gap-1.5 overflow-hidden rounded-lg bg-gradient-to-r from-cyan-400 to-blue-500 px-3.5 py-2 text-xs font-semibold text-[#030914] shadow-[0_0_24px_rgba(34,211,238,0.28)] transition hover:shadow-[0_0_32px_rgba(34,211,238,0.45)]"
+              className="ft-btn-beam relative inline-flex h-9 items-center gap-1.5 overflow-hidden rounded-lg bg-gradient-to-r from-cyan-400 to-blue-500 px-4 text-sm font-semibold text-[#030914] shadow-[0_0_24px_rgba(34,211,238,0.28)] transition hover:shadow-[0_0_32px_rgba(34,211,238,0.45)]"
             >
               <span className="hidden sm:inline">Explore Live Flights</span>
               <span className="sm:hidden">Live Map</span>
@@ -158,16 +115,6 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
         {/* Foreground Editorial Content */}
         <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 items-center px-6 py-12 sm:px-10">
           <div className="max-w-2xl">
-            <div className="mb-6 inline-flex items-center gap-2.5 rounded-full border border-cyan-400/25 bg-[#061124]/80 px-3.5 py-1.5 backdrop-blur-md">
-              <span className="relative flex h-2 w-2">
-                <span className="ft-animate-pulse-ring absolute inline-flex h-full w-full rounded-full bg-lime-400" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-lime-400" />
-              </span>
-              <span className="text-[11px] font-medium tracking-[0.12em] text-cyan-200 uppercase">
-                Explore the skies in 3D
-              </span>
-            </div>
-
             <h1
               className="text-5xl font-bold leading-[1.03] tracking-tight text-white sm:text-6xl lg:text-7xl"
               style={{ fontFamily: 'var(--font-display)' }}
@@ -203,44 +150,12 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
                 Discover Flight Trace
               </a>
             </div>
-
-            <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-400">
-              <span className="flex items-center gap-1.5">
-                <Globe2 className="h-3.5 w-3.5 text-cyan-400" />
-                Drag the globe to spin it
-              </span>
-              <span className="flex items-center gap-1.5">
-                <Radio className="h-3.5 w-3.5 text-lime-400" />
-                {isLive
-                  ? `${liveStatus.aircraftCount.toLocaleString('en-US')} aircraft tracked right now`
-                  : 'Real flight positions, updated as data arrives'}
-              </span>
-            </div>
           </div>
         </div>
 
-        {/* Bottom Highlights Strip + Scroll Cue */}
+        {/* Bottom Scroll Cue */}
         <div className="relative z-10 border-t border-white/10 bg-[#030712]/70 backdrop-blur-md">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4 sm:px-10">
-            <div className="flex flex-wrap items-center gap-x-7 gap-y-2 text-xs font-medium text-slate-300">
-              <span className="flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
-                See flights across the globe
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-                Recognize real aircraft shapes
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                Follow paths &amp; destinations
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-lime-400" />
-                Explore from any angle
-              </span>
-            </div>
-
+          <div className="mx-auto flex max-w-7xl items-center justify-end px-6 py-4 sm:px-10">
             <a
               href="#explore"
               className="ft-animate-float hidden items-center gap-1.5 text-xs font-medium text-slate-400 transition hover:text-cyan-300 sm:inline-flex"
@@ -275,7 +190,7 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
       <TelemetryStory />
 
       {/* Section 4: Explore the Details */}
-      <CameraFollowPreview onLaunch={() => void onEnterTracker()} />
+      <CameraFollowPreview />
 
       {/* Section 5: Final Call to Action */}
       <section className="relative overflow-hidden border-t border-cyan-400/15 px-6 py-28 sm:px-10 lg:py-36">
@@ -287,11 +202,6 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
         </div>
 
         <div className="relative mx-auto max-w-3xl text-center">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-500/10 px-3.5 py-1 text-[11px] font-medium tracking-[0.14em] text-cyan-200 uppercase">
-            <Compass className="h-3.5 w-3.5" />
-            Ready for Takeoff
-          </div>
-
           <h2
             className="text-4xl font-bold tracking-tight text-white sm:text-6xl"
             style={{ fontFamily: 'var(--font-display)' }}
@@ -316,13 +226,6 @@ export function LandingPage({ onEnterTracker }: LandingPageProps) {
               </ProgressButton>
             </MagneticButton>
           </div>
-
-          {isLive && (
-            <div className="mt-6 text-xs font-medium text-lime-300">
-              {liveStatus.aircraftCount.toLocaleString('en-US')} aircraft currently visible on the
-              globe
-            </div>
-          )}
         </div>
       </section>
 

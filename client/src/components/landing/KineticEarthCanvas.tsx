@@ -444,9 +444,9 @@ export function KineticEarthCanvas({ className = '' }: KineticEarthCanvasProps) 
             ? isLight
               ? '217, 119, 6'
               : '245, 158, 11'
-            : hub.accent === 'lime'
+            : hub.accent === 'slate'
               ? isLight
-                ? '101, 163, 13'
+                ? '29, 78, 216'
                 : '255, 255, 255'
               : isLight
                 ? '8, 145, 178'

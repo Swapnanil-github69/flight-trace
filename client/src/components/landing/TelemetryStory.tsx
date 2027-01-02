@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Compass, Gauge, Mountain, TrendingUp } from 'lucide-react';
 import { GlideTabs } from '@/components/ui/motion';
 import { useScrollReveal } from '@/hooks/useScrollReveal';
 
@@ -284,8 +283,12 @@ export function TelemetryStory() {
             {/* Direction Card */}
             <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-[#070f20]/90 p-5">
               <div>
-                <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
-                  <Compass className="h-3.5 w-3.5 text-cyan-400" />
+                <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
+                  <img
+                    src="/images/icon-direction.jpg"
+                    alt=""
+                    className="h-7 w-7 rounded-lg object-cover ring-1 ring-white/15"
+                  />
                   Direction
                 </div>
                 <div className="mt-2 text-3xl font-semibold text-white tabular-nums">
@@ -309,8 +312,12 @@ export function TelemetryStory() {
             {/* Height & Speed */}
             <div className="grid grid-cols-2 gap-4">
               <div className="rounded-2xl border border-white/10 bg-[#070f20]/90 p-4">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
-                  <Mountain className="h-3.5 w-3.5 text-cyan-400" />
+                <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
+                  <img
+                    src="/images/icon-altitude.jpg"
+                    alt=""
+                    className="h-7 w-7 rounded-lg object-cover ring-1 ring-white/15"
+                  />
                   Altitude
                 </div>
                 <div className="mt-2 text-xl font-semibold text-white tabular-nums">
@@ -320,8 +327,12 @@ export function TelemetryStory() {
               </div>
 
               <div className="rounded-2xl border border-white/10 bg-[#070f20]/90 p-4">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
-                  <Gauge className="h-3.5 w-3.5 text-amber-400" />
+                <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
+                  <img
+                    src="/images/icon-speed.jpg"
+                    alt=""
+                    className="h-7 w-7 rounded-lg object-cover ring-1 ring-white/15"
+                  />
                   Speed
                 </div>
                 <div className="mt-2 text-xl font-semibold text-amber-300 tabular-nums">
@@ -333,17 +344,21 @@ export function TelemetryStory() {
 
             <div className="rounded-2xl border border-white/10 bg-[#070f20]/90 p-4">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
-                  <TrendingUp className="h-3.5 w-3.5 text-lime-400" />
+                <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
+                  <img
+                    src="/images/icon-climb.jpg"
+                    alt=""
+                    className="h-7 w-7 rounded-lg object-cover ring-1 ring-white/15"
+                  />
                   Climb or Descent
                 </div>
-                <span className="text-xs font-semibold text-lime-300 tabular-nums">
+                <span className="text-xs font-semibold text-cyan-300 tabular-nums">
                   {phase.statusText}
                 </span>
               </div>
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-800">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-lime-400 to-amber-400 transition-all duration-500"
+                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-sky-400 to-amber-400 transition-all duration-500"
                   style={{
                     width: `${Math.min(100, Math.max(8, ((phase.verticalFpm + 2500) / 5000) * 100))}%`,
                   }}

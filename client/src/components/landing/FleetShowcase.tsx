@@ -86,7 +86,7 @@ const AIRCRAFT_ITEMS: readonly AircraftShowcaseItem[] = [
     engines: 2,
     wingRatio: 0.48,
     fuselageRatio: 0.58,
-    accent: '#a3e635',
+    accent: '#38bdf8',
   },
 ] as const;
 
@@ -325,7 +325,6 @@ export function FleetShowcase() {
             <div className="pointer-events-none absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent" />
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-lime-400 shadow-[0_0_8px_rgba(163,230,53,0.75)]" />
                 <span className="text-xs font-semibold text-white">{active.name}</span>
               </div>
               <span className="text-[11px] text-slate-400">Size preview (scaled to A380)</span>

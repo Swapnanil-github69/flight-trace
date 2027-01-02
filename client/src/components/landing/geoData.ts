@@ -7,7 +7,7 @@ export interface AirportHub {
   lat: number;
   lon: number;
   region: string;
-  accent: 'cyan' | 'amber' | 'lime';
+  accent: 'cyan' | 'amber' | 'slate';
 }
 
 export interface GreatCircleCorridor {
@@ -24,13 +24,13 @@ export const AIRPORT_HUBS: readonly AirportHub[] = [
   { icao: 'LFPG', iata: 'CDG', city: 'Paris', lat: 49.0097, lon: 2.5479, region: 'Europe', accent: 'cyan' },
   { icao: 'EDDF', iata: 'FRA', city: 'Frankfurt', lat: 50.0379, lon: 8.5622, region: 'Europe', accent: 'cyan' },
   { icao: 'OMDB', iata: 'DXB', city: 'Dubai', lat: 25.2532, lon: 55.3657, region: 'Middle East', accent: 'amber' },
-  { icao: 'VIDP', iata: 'DEL', city: 'New Delhi', lat: 28.5562, lon: 77.1, region: 'South Asia', accent: 'lime' },
+  { icao: 'VIDP', iata: 'DEL', city: 'New Delhi', lat: 28.5562, lon: 77.1, region: 'South Asia', accent: 'slate' },
   { icao: 'WSSS', iata: 'SIN', city: 'Singapore', lat: 1.3644, lon: 103.9915, region: 'SE Asia', accent: 'cyan' },
   { icao: 'RJTT', iata: 'HND', city: 'Tokyo', lat: 35.5494, lon: 139.7798, region: 'East Asia', accent: 'cyan' },
   { icao: 'YSSY', iata: 'SYD', city: 'Sydney', lat: -33.9399, lon: 151.1753, region: 'Oceania', accent: 'amber' },
   { icao: 'KJFK', iata: 'JFK', city: 'New York', lat: 40.6413, lon: -73.7781, region: 'N. America', accent: 'cyan' },
   { icao: 'KLAX', iata: 'LAX', city: 'Los Angeles', lat: 33.9416, lon: -118.4085, region: 'N. America', accent: 'amber' },
-  { icao: 'SBGR', iata: 'GRU', city: 'São Paulo', lat: -23.4356, lon: -46.4731, region: 'S. America', accent: 'lime' },
+  { icao: 'SBGR', iata: 'GRU', city: 'São Paulo', lat: -23.4356, lon: -46.4731, region: 'S. America', accent: 'slate' },
   { icao: 'FAOR', iata: 'JNB', city: 'Johannesburg', lat: -26.1392, lon: 28.246, region: 'Africa', accent: 'amber' },
 ] as const;
 
