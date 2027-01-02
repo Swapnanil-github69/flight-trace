@@ -9,7 +9,7 @@ interface GlobeViewerProps {
   onLayerChange: (layerId: ImageryLayerId, fallbackUsed: boolean, warning: string | null) => void;
   onTerrainChange: (mode: TerrainMode, warning: string | null) => void;
   onTiltingChange: (isTilting: boolean) => void;
-  onTileLoadProgress: (remaining: number) => void;
+  onTileLoadProgress?: (remaining: number) => void;
 }
 
 export function GlobeViewer({
@@ -53,7 +53,7 @@ export function GlobeViewer({
           callbacksRef.current.onLayerChange(id, fallback, warning),
         onTerrainChange: (mode, warning) => callbacksRef.current.onTerrainChange(mode, warning),
         onTiltingChange: (tilting) => callbacksRef.current.onTiltingChange(tilting),
-        onTileLoadProgress: (remaining) => callbacksRef.current.onTileLoadProgress(remaining),
+        onTileLoadProgress: (remaining) => callbacksRef.current.onTileLoadProgress?.(remaining),
         onRenderError: (message) => setInitError(message),
       });
 

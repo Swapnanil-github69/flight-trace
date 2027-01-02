@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Layers } from 'lucide-react';
 import type {
   AircraftState,
   CameraFollowMode,
@@ -14,15 +15,18 @@ import { FlightTrailService } from '@/aircraft/FlightTrailService';
 import { AircraftInfoPanel } from '@/components/aircraft/AircraftInfoPanel';
 import { GlobeViewer } from '@/components/globe/GlobeViewer';
 import { NavigationControls } from '@/components/globe/NavigationControls';
-import { TelemetryBar } from '@/components/globe/TelemetryBar';
+import {
+  MobileQuickControls,
+  type MobileQuickPanel,
+} from '@/components/layout/MobileQuickControls';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { TopBar } from '@/components/layout/TopBar';
+import { GeminiMark } from '@/components/ui/GeminiMark';
 import type { GlobeController } from '@/globe/GlobeController';
 import { useAircraftMetadata } from '@/hooks/useAircraftMetadata';
 import { useAircraftStream } from '@/hooks/useAircraftStream';
 import { useWatchlist } from '@/hooks/useWatchlist';
 import { fetchAircraftTrail, fetchFlightRoute } from '@/services/flightDataApi';
-import type { CameraPreset } from '@/types/globe';
 
 function getInitialSidebarState(): boolean {
   if (typeof window === 'undefined') return true;
@@ -48,7 +52,6 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
   const [isTilting, setIsTilting] = useState(false);
   const [layerWarning, setLayerWarning] = useState<string | null>(null);
   const [terrainWarning, setTerrainWarning] = useState<string | null>(null);
-  const [pendingTiles, setPendingTiles] = useState(0);
 
   const [modelsEnabled, setModelsEnabled] = useState(true);
   const [showTrail, setShowTrail] = useState(true);
@@ -56,6 +59,8 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
   const [followMode, setFollowMode] = useState<CameraFollowMode>('free');
   const [selectedRoute, setSelectedRoute] = useState<FlightRouteInfo | null>(null);
   const [isLoadingRoute, setIsLoadingRoute] = useState(false);
+  const [isInfoMinimized, setIsInfoMinimized] = useState(false);
+  const [mobilePanel, setMobilePanel] = useState<MobileQuickPanel>(null);
 
   const { favorites, toggleFavorite, removeFavorite, clearWatchlist, isFavorite } = useWatchlist();
 
@@ -139,6 +144,7 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
 
   // Sync selection, follow reset, trail hydration, and verified route lookup.
   useEffect(() => {
+    setIsInfoMinimized(false);
     rendererRef.current?.setSelectedIcao24(selectedIcao24);
     if (!selectedIcao24) {
       setFollowMode('free');
@@ -298,13 +304,9 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
     void controllerRef.current?.setTerrainMode(mode);
   }, []);
 
-  const handleSelectPreset = useCallback((preset: CameraPreset) => {
-    setFollowMode('free');
-    controllerRef.current?.flyToPreset(preset);
-  }, []);
-
   const handleSelectAircraftFromSearch = useCallback(
     (aircraft: AircraftState) => {
+      setMobilePanel(null);
       selectAircraft(aircraft.icao24);
       if (aircraft.latitude !== null && aircraft.longitude !== null) {
         const alt = aircraft.onGround
@@ -335,13 +337,28 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
   }, []);
 
   const handleToggleSidebar = useCallback(() => {
+    setMobilePanel(null);
     setSidebarOpen((open) => !open);
+  }, []);
+
+  const handleToggleMobileAi = useCallback(() => {
+    setMobilePanel((prev) => (prev === 'ai' ? null : 'ai'));
+  }, []);
+
+  const handleToggleMobileLayers = useCallback(() => {
+    setMobilePanel((prev) => (prev === 'layers' ? null : 'layers'));
   }, []);
 
   const handleZoomIn = useCallback(() => controllerRef.current?.zoomIn(), []);
   const handleZoomOut = useCallback(() => controllerRef.current?.zoomOut(), []);
   const handleToggleTilt = useCallback(() => controllerRef.current?.toggleTilt(), []);
-  const handleCloseAircraft = useCallback(() => selectAircraft(null), [selectAircraft]);
+  const handleCloseAircraft = useCallback(() => {
+    setIsInfoMinimized(false);
+    selectAircraft(null);
+  }, [selectAircraft]);
+  const handleToggleInfoMinimize = useCallback(() => {
+    setIsInfoMinimized((v) => !v);
+  }, []);
   const handleToggleModels = useCallback(() => setModelsEnabled((v) => !v), []);
   const handleToggleTrail = useCallback(() => setShowTrail((v) => !v), []);
   const handleToggleRoute = useCallback(() => setShowRoute((v) => !v), []);
@@ -400,7 +417,6 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
           onLayerChange={handleLayerChange}
           onTerrainChange={handleTerrainChange}
           onTiltingChange={handleTiltingChange}
-          onTileLoadProgress={setPendingTiles}
         />
       </div>
 
@@ -427,11 +443,27 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
             onCloseMobile={handleCloseMobileSidebar}
             onSelectLayer={handleSelectLayer}
             onSelectTerrain={handleSelectTerrain}
-            onSelectPreset={handleSelectPreset}
             onSelectAircraft={handleSelectAircraftFromSearch}
           />
 
           <div className="relative flex-1">
+            {!sidebarOpen && (
+              <MobileQuickControls
+                activePanel={mobilePanel}
+                onChangePanel={setMobilePanel}
+                aircraftList={aircraftList}
+                selectedIcao24={selectedIcao24}
+                activeLayer={activeLayer}
+                terrainMode={terrainMode}
+                ionTokenConfigured={ionTokenConfigured}
+                layerWarning={layerWarning}
+                terrainWarning={terrainWarning}
+                onSelectLayer={handleSelectLayer}
+                onSelectTerrain={handleSelectTerrain}
+                onSelectAircraft={handleSelectAircraftFromSearch}
+              />
+            )}
+
             {selectedAircraft && (
               <AircraftInfoPanel
                 aircraft={selectedAircraft}
@@ -445,6 +477,8 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
                 showRoute={showRoute}
                 followMode={followMode}
                 isFavorite={isFavorite(selectedAircraft.icao24)}
+                minimized={isInfoMinimized}
+                onToggleMinimize={handleToggleInfoMinimize}
                 onToggleFavorite={() => toggleFavorite(selectedAircraft.icao24)}
                 onToggleModels={handleToggleModels}
                 onToggleTrail={handleToggleTrail}
@@ -455,25 +489,45 @@ export function TrackingDashboard({ onGoHome }: TrackingDashboardProps = {}) {
               />
             )}
 
-            <div className="pointer-events-auto absolute right-3 bottom-3 sm:right-4 sm:bottom-4">
-              <NavigationControls
-                isTilting={isTilting}
-                onZoomIn={handleZoomIn}
-                onZoomOut={handleZoomOut}
-                onToggleTilt={handleToggleTilt}
-                pitchDegrees={camera?.pitchDegrees ?? -90}
-                disabled={!globeReady}
-              />
-            </div>
+            {mobilePanel !== 'ai' && mobilePanel !== 'layers' && (
+              <div className="pointer-events-auto absolute right-3 bottom-3 sm:right-4 sm:bottom-4">
+                <NavigationControls
+                  isTilting={isTilting}
+                  onZoomIn={handleZoomIn}
+                  onZoomOut={handleZoomOut}
+                  onToggleTilt={handleToggleTilt}
+                  pitchDegrees={camera?.pitchDegrees ?? -90}
+                  disabled={!globeReady}
+                  aboveControls={
+                    <div className="flex flex-col gap-2 md:hidden">
+                      <button
+                        type="button"
+                        onClick={handleToggleMobileAi}
+                        title="AI Overview (Gemini)"
+                        aria-label="Open AI Overview"
+                        aria-pressed={false}
+                        className="ft-glass-window flex h-11 w-11 items-center justify-center rounded-2xl border border-[#9B72CB]/45 bg-[#06080c]/72 shadow-[0_10px_28px_rgba(66,133,244,0.28)] backdrop-blur-2xl transition active:scale-95"
+                      >
+                        <GeminiMark className="h-5 w-5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleToggleMobileLayers}
+                        title="Imagery layers & 3D terrain"
+                        aria-label="Toggle layers and 3D terrain"
+                        aria-pressed={false}
+                        className="ft-glass-window flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-[#06080c]/72 text-slate-200 shadow-[0_10px_28px_rgba(0,0,0,0.52)] backdrop-blur-2xl transition active:scale-95"
+                      >
+                        <Layers className="h-[18px] w-[18px]" />
+                      </button>
+                    </div>
+                  }
+                />
+              </div>
+            )}
           </div>
         </div>
-
-        <TelemetryBar
-          camera={camera}
-          activeLayer={activeLayer}
-          terrainMode={terrainMode}
-          pendingTiles={pendingTiles}
-        />
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
-import { memo, useState } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { HelpCircle, Minus, Move3D, Plus, X } from 'lucide-react';
+import { MacWindowDots } from '@/components/ui/MacWindowDots';
 import { OriginMenu } from '@/components/ui/motion';
 
 interface NavigationControlsProps {
@@ -9,6 +10,7 @@ interface NavigationControlsProps {
   onToggleTilt: () => void;
   pitchDegrees: number;
   disabled?: boolean;
+  aboveControls?: ReactNode;
 }
 
 export const NavigationControls = memo(function NavigationControls({
@@ -18,6 +20,7 @@ export const NavigationControls = memo(function NavigationControls({
   onToggleTilt,
   pitchDegrees,
   disabled = false,
+  aboveControls,
 }: NavigationControlsProps) {
   const [showHelp, setShowHelp] = useState(false);
   const isTilted = pitchDegrees > -65;
@@ -25,11 +28,14 @@ export const NavigationControls = memo(function NavigationControls({
   return (
     <div className="relative flex flex-col items-end gap-2">
       <OriginMenu open={showHelp} onClose={() => setShowHelp(false)} origin="bottom-right">
-        <div className="w-64 rounded-xl border border-sky-400/20 bg-[#060b16]/94 p-3 text-[11px] text-slate-300 shadow-2xl backdrop-blur-xl">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="font-semibold tracking-wider text-sky-300 uppercase">
-              Globe & Terrain Controls
-            </span>
+        <div className="ft-glass-window w-64 rounded-2xl border border-white/14 bg-[#06080c]/72 p-3 text-[11px] text-slate-300 shadow-2xl backdrop-blur-2xl">
+          <div className="mb-2 flex items-center justify-between border-b border-white/[0.06] pb-2">
+            <div className="flex items-center gap-2">
+              <MacWindowDots onClose={() => setShowHelp(false)} closeLabel="Close controls help" />
+              <span className="font-semibold tracking-wider text-sky-300 uppercase">
+                Controls
+              </span>
+            </div>
             <button
               type="button"
               onClick={() => setShowHelp(false)}
@@ -68,8 +74,10 @@ export const NavigationControls = memo(function NavigationControls({
         </div>
       </OriginMenu>
 
+      {aboveControls}
+
       <div
-        className="flex flex-col gap-1.5 rounded-xl border border-blue-400/15 bg-[#060b16]/85 p-1.5 shadow-[0_8px_32px_rgba(0,0,0,0.65)] backdrop-blur-xl"
+        className="ft-glass-window flex flex-col gap-1.5 rounded-2xl border border-white/14 bg-[#06080c]/72 p-1.5 shadow-[0_14px_40px_rgba(0,0,0,0.58)] backdrop-blur-2xl"
         role="group"
         aria-label="Globe navigation controls"
       >

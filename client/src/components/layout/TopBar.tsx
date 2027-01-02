@@ -20,22 +20,22 @@ export const TopBar = memo(function TopBar({
   const [signInOpen, setSignInOpen] = useState(false);
 
   const floaterClass = isDark
-    ? 'border-white/12 bg-[#000000]/92 text-slate-100 shadow-[0_10px_32px_rgba(0,0,0,0.65)]'
-    : 'border-[#d2d2d7] bg-white/92 text-[#1d1d1f] shadow-[0_8px_28px_rgba(29,29,31,0.1)]';
+    ? 'ft-glass-window border-white/15 bg-[#06080c]/72 text-slate-100 shadow-[0_14px_40px_rgba(0,0,0,0.56)]'
+    : 'ft-glass-window border-[#d2d2d7]/85 bg-white/75 text-[#1d1d1f] shadow-[0_10px_30px_rgba(29,29,31,0.1)]';
 
   return (
     <>
       <header className="pointer-events-none flex shrink-0 items-center justify-between gap-2 px-3 pt-3 sm:px-4 sm:pt-3.5">
-        {/* Left Floating Island: Sidebar Toggle + Flight Trace Brand */}
+        {/* Left Floating Island: Sidebar Toggle (desktop) + Flight Trace Brand */}
         <div
-          className={`pointer-events-auto flex shrink-0 items-center gap-1.5 rounded-2xl border p-1.5 backdrop-blur-xl transition-colors duration-200 sm:gap-2 sm:pr-3.5 ${floaterClass}`}
+          className={`pointer-events-auto flex shrink-0 items-center gap-1.5 rounded-2xl border p-1.5 pl-2 backdrop-blur-xl transition-colors duration-200 sm:gap-2 sm:pr-3.5 md:pl-1.5 ${floaterClass}`}
         >
           <button
             type="button"
             onClick={onToggleSidebar}
             title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
             aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
+            className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl transition md:flex ${
               isDark
                 ? 'bg-transparent text-slate-300 hover:bg-white/[0.08] hover:text-white'
                 : 'bg-transparent text-[#6e6e73] hover:bg-[#f5f5f7] hover:text-[#1d1d1f]'

@@ -1,5 +1,5 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { Plane } from 'lucide-react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { TakeoffLoader } from '@/components/ui/TakeoffLoader';
 import { LandingPage } from '@/pages/LandingPage';
 
 const loadTrackingDashboard = () =>
@@ -14,61 +14,69 @@ function resolveRouteFromLocation(): AppRoute {
   return window.location.pathname.startsWith('/track') ? 'tracker' : 'landing';
 }
 
-function TrackerLoadingScreen({ label }: { label: string }) {
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#03060d] text-slate-200">
-      <div className="relative flex h-20 w-20 items-center justify-center">
-        <span className="ft-animate-radar absolute inset-0 rounded-full border border-dashed border-cyan-400/50" />
-        <span className="ft-animate-pulse-ring absolute inset-2 rounded-full border border-cyan-400/40" />
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-400/50">
-          <Plane className="h-5 w-5" />
-        </div>
-      </div>
-      <div className="mt-5 font-mono text-[11px] tracking-[0.26em] text-cyan-300 uppercase">
-        {label}
-      </div>
-      <div className="mt-1.5 font-mono text-[10px] text-slate-500">
-        Loading 3D globe &amp; live telemetry stream
-      </div>
-    </div>
-  );
-}
-
 export function App() {
   const [route, setRoute] = useState<AppRoute>(resolveRouteFromLocation);
-  const [transitioning, setTransitioning] = useState(false);
+  const [loadingVisible, setLoadingVisible] = useState(false);
+  const [loadingProgress, setLoadingProgress] = useState(0);
+  const [loadingLabel, setLoadingLabel] = useState('TAKING OFF!');
+  const progressTimerRef = useRef<number | null>(null);
+
+  const stopProgressTimer = useCallback(() => {
+    if (progressTimerRef.current !== null) {
+      window.clearInterval(progressTimerRef.current);
+      progressTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     const onPopState = () => {
       setRoute(resolveRouteFromLocation());
     };
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      stopProgressTimer();
+    };
+  }, [stopProgressTimer]);
 
   const handleEnterTracker = useCallback(async () => {
-    // Genuine async work: preload the lazy CesiumJS dashboard chunk before entering.
-    await loadTrackingDashboard();
-    if (window.location.pathname !== '/track') {
-      window.history.pushState({}, '', '/track');
-    }
-    setTransitioning(true);
-    window.setTimeout(() => {
+    stopProgressTimer();
+    setLoadingLabel('TAKING OFF!');
+    setLoadingProgress(8);
+    setLoadingVisible(true);
+
+    // Smoothly advance toward 90% while the CesiumJS tracker chunk actually loads.
+    progressTimerRef.current = window.setInterval(() => {
+      setLoadingProgress((prev) => {
+        if (prev >= 90) return prev;
+        return Math.min(90, prev + Math.max(2, (92 - prev) * 0.16));
+      });
+    }, 65);
+
+    try {
+      await loadTrackingDashboard();
+      stopProgressTimer();
+      setLoadingProgress(98);
+      if (window.location.pathname !== '/track') {
+        window.history.pushState({}, '', '/track');
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, 260));
+      setLoadingProgress(100);
       setRoute('tracker');
-      window.setTimeout(() => setTransitioning(false), 120);
-    }, 180);
-  }, []);
+      await new Promise((resolve) => window.setTimeout(resolve, 220));
+    } finally {
+      stopProgressTimer();
+      setLoadingVisible(false);
+      setLoadingProgress(0);
+    }
+  }, [stopProgressTimer]);
 
   const handleGoHome = useCallback(() => {
     if (window.location.pathname !== '/') {
       window.history.pushState({}, '', '/');
     }
-    setTransitioning(true);
-    window.setTimeout(() => {
-      setRoute('landing');
-      window.scrollTo({ top: 0, behavior: 'auto' });
-      window.setTimeout(() => setTransitioning(false), 120);
-    }, 180);
+    setRoute('landing');
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
   return (
@@ -76,18 +84,12 @@ export function App() {
       {route === 'landing' ? (
         <LandingPage onEnterTracker={handleEnterTracker} />
       ) : (
-        <Suspense fallback={<TrackerLoadingScreen label="Initializing Flight Trace" />}>
+        <Suspense fallback={<TakeoffLoader progress={68} label="TAKING OFF!" />}>
           <TrackingDashboard onGoHome={handleGoHome} />
         </Suspense>
       )}
 
-      {transitioning && (
-        <div className="ft-animate-veil pointer-events-none fixed inset-0 z-50">
-          <TrackerLoadingScreen
-            label={route === 'landing' ? 'Entering Operational View' : 'Returning to Overview'}
-          />
-        </div>
-      )}
+      {loadingVisible && <TakeoffLoader progress={loadingProgress} label={loadingLabel} />}
     </>
   );
 }

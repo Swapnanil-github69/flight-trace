@@ -31,7 +31,7 @@ export const IMAGERY_LAYERS: ImageryLayerDefinition[] = [
   {
     id: 'dark',
     label: 'Dark Radar',
-    description: 'Dark map with country borders',
+    description: 'Dark map & borders',
     attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',
     requiresNetwork: true,
   },
